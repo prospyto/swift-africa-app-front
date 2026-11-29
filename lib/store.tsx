@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -42,9 +43,9 @@ interface AppState {
   mode: Role
   availableRoles: Role[]
   setMode: (role: Role) => void
-  products: Product[]
-  productsLoading: boolean
-  refreshProducts: () => Promise<void>
+  /** change à chaque modification du catalogue : le catalogue affiché se recharge */
+  catalogVersion: number
+  refreshProducts: () => void
   cart: CartItem[]
   orders: Order[]
   refreshOrders: () => Promise<void>
@@ -98,14 +99,27 @@ function backendMeToUser(me: BackendMe): User {
   }
 }
 
+/** Produit tel que l'API le renvoie : `vendeur` = identifiant, `vendeur_nom` = nom de la boutique. */
+export type ProduitBrut = Omit<Product, 'vendeur' | 'vendeur_id'> & {
+  vendeur: number | string | null
+  vendeur_nom?: string | null
+}
+
+export function normaliserProduit(p: ProduitBrut): Product {
+  return {
+    ...p,
+    vendeur: p.vendeur_nom ?? (typeof p.vendeur === 'string' ? p.vendeur : ''),
+    vendeur_id: typeof p.vendeur === 'number' ? p.vendeur : null,
+  }
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [ready, setReady] = useState(false)
   const [offline, setOffline] = useState(false)
   const [waking, setWaking] = useState(false)
   const [mode, setMode] = useState<Role>('acheteur')
-  const [products, setProducts] = useState<Product[]>([])
-  const [productsLoading, setProductsLoading] = useState(true)
+  const [catalogVersion, setCatalogVersion] = useState(0)
   const [cart, setCart] = useState<CartItem[]>([])
   // Le panier est lu après le premier rendu (localStorage n'existe pas côté
   // serveur) ; on n'écrit qu'une fois cette lecture faite, sinon le panier
@@ -173,29 +187,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   // ----- products -----
-  const loadProducts = useCallback(async () => {
-    setProductsLoading(true)
-    try {
-      // L'API renvoie `vendeur` = identifiant et `vendeur_nom` = nom de la boutique.
-      type Brut = Omit<Product, 'vendeur' | 'vendeur_id'> & { vendeur: number | string | null; vendeur_nom?: string | null }
-      const data = await apiFetch<Brut[]>('produits/', { auth: false })
-      setProducts(
-        data.map((p) => ({
-          ...p,
-          vendeur: p.vendeur_nom ?? (typeof p.vendeur === 'string' ? p.vendeur : ''),
-          vendeur_id: typeof p.vendeur === 'number' ? p.vendeur : null,
-        })),
-      )
-    } catch {
-      setProducts([])
-    } finally {
-      setProductsLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadProducts()
-  }, [loadProducts])
+  // Le catalogue n'est plus chargé en entier au démarrage : chaque écran
+  // demande ses produits par pages (voir components/catalog.tsx).
+  const refreshProducts = useCallback(() => setCatalogVersion((v) => v + 1), [])
 
   // ----- panier : sauvegarde dans le navigateur (visiteur ou connecté) -----
   useEffect(() => {
@@ -222,23 +216,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [cart, cartLoaded])
 
-  // Remet à jour prix et noms depuis le catalogue frais, et retire les
-  // produits qui n'existent plus (le panier sauvegardé peut dater).
+  // Remet à jour prix et noms des produits du panier (une seule fois, au
+  // chargement) et retire ceux qui n'existent plus : le panier sauvegardé peut
+  // dater. On ne demande que les produits du panier, pas tout le catalogue.
+  const cartRefreshed = useRef(false)
   useEffect(() => {
-    if (!cartLoaded || productsLoading || products.length === 0) return
-    setCart((prev) => {
-      const next = prev
-        .map((i) => {
-          const fresh = products.find((p) => p.id === i.product.id)
-          return fresh ? { ...i, product: fresh } : null
-        })
-        .filter((i): i is CartItem => i !== null)
-      const same =
-        next.length === prev.length &&
-        next.every((n, idx) => n.product === prev[idx].product && n.quantite === prev[idx].quantite)
-      return same ? prev : next
-    })
-  }, [products, productsLoading, cartLoaded])
+    if (!cartLoaded || cartRefreshed.current) return
+    cartRefreshed.current = true
+    if (cart.length === 0) return
+    const ids = cart.map((i) => i.product.id).join(',')
+    apiFetch<ProduitBrut[]>(`produits/?ids=${ids}`, { auth: false })
+      .then((data) => {
+        const frais = new Map(data.map((p) => [p.id, normaliserProduit(p)]))
+        setCart((prev) =>
+          prev
+            .map((i) => {
+              const f = frais.get(i.product.id)
+              return f ? { ...i, product: f } : null
+            })
+            .filter((i): i is CartItem => i !== null),
+        )
+      })
+      .catch(() => {
+        // hors ligne : on garde le panier tel quel
+      })
+  }, [cartLoaded, cart])
 
   // ----- orders (fetch au login et toutes les 30s) -----
   const loadOrders = useCallback(async () => {
@@ -453,7 +455,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value: AppState = {
     user, ready, offline, waking, mode, availableRoles, setMode,
-    products, productsLoading, refreshProducts: loadProducts, cart, orders, refreshOrders: loadOrders,
+    catalogVersion, refreshProducts, cart, orders, refreshOrders: loadOrders,
     login, register, loginWithGoogle, logout,
     addToCart, updateQty, removeFromCart, clearCart,
     cartTotal, cartCount,

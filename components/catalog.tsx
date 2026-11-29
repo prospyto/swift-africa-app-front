@@ -1,12 +1,26 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { MapPin, Plus, Check, Search } from 'lucide-react'
-import { GlassCard, Skeleton } from '@/components/glass'
+import { GlassCard, Skeleton, Spinner } from '@/components/glass'
 import { ProductModal } from '@/components/product-modal'
-import { useApp, formatXOF } from '@/lib/store'
+import { apiFetch } from '@/lib/api'
+import { useApp, formatXOF, normaliserProduit, type ProduitBrut } from '@/lib/store'
 import type { Product } from '@/lib/types'
+
+const PAR_PAGE = 20
+const VILLE_KEY = 'sa_ville'
+
+interface Page {
+  count: number
+  next: string | null
+  results: ProduitBrut[]
+}
+interface CategorieNb {
+  nom: string
+  nb: number
+}
 
 export function Catalog({
   boutiqueId,
@@ -19,36 +33,130 @@ export function Catalog({
   alleeId?: number | null
   onOpenBoutique?: (id: number) => void
 }) {
-  const { products, productsLoading, addToCart, cart } = useApp()
+  const { addToCart, cart, catalogVersion } = useApp()
   const [query, setQuery] = useState('')
-  const [cat, setCat] = useState('Tous')
+  const [recherche, setRecherche] = useState('') // `query` après un court délai
+  const [cat, setCat] = useState('')
+  const [ville, setVille] = useState('')
+  const [villes, setVilles] = useState<string[]>([])
+  const [categories, setCategories] = useState<CategorieNb[]>([])
+  const [products, setProducts] = useState<Product[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [productsLoading, setProductsLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [erreur, setErreur] = useState(false)
+  const [essai, setEssai] = useState(0) // « Réessayer » relance la première page
   const [added, setAdded] = useState<number | null>(null)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  // numéro de la dernière demande : une réponse plus ancienne est ignorée
+  const demande = useRef(0)
+  const marketplace = boutiqueId == null
 
-  const categories = useMemo(
-    () => [
-      'Tous',
-      ...Array.from(
-        new Set(
-          products.filter((p) => boutiqueId == null || p.vendeur_id === boutiqueId).map((p) => p.categorie),
-        ),
-      ),
-    ],
-    [products, boutiqueId],
+  // la ville choisie est retenue d'une visite à l'autre
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(VILLE_KEY)
+      if (v && marketplace) setVille(v)
+    } catch {
+      // stockage indisponible : on part sans ville
+    }
+  }, [marketplace])
+
+  function choisirVille(v: string) {
+    setVille(v)
+    setCat('')
+    try {
+      if (v) localStorage.setItem(VILLE_KEY, v)
+      else localStorage.removeItem(VILLE_KEY)
+    } catch {
+      // sans importance
+    }
+  }
+
+  // recherche : on attend 300 ms après la dernière frappe avant d'interroger l'API
+  useEffect(() => {
+    const t = setTimeout(() => setRecherche(query.trim()), 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  // liste des villes (accueil seulement)
+  useEffect(() => {
+    if (!marketplace) return
+    apiFetch<{ nom: string }[]>('villes/', { auth: false })
+      .then((v) => setVilles(v.map((x) => x.nom).sort((a, b) => a.localeCompare(b, 'fr'))))
+      .catch(() => setVilles([]))
+  }, [marketplace])
+
+  // catégories (avec nombre de produits), selon la ville ou la boutique
+  useEffect(() => {
+    const qs = new URLSearchParams()
+    if (boutiqueId != null) qs.set('vendeur', String(boutiqueId))
+    else if (ville) qs.set('ville', ville)
+    apiFetch<CategorieNb[]>(`produits/categories/?${qs}`, { auth: false })
+      .then((c) => {
+        setCategories(c)
+        setCat((cur) => (cur && !c.some((x) => x.nom === cur) ? '' : cur))
+      })
+      .catch(() => setCategories([]))
+  }, [boutiqueId, ville, catalogVersion])
+
+  const chargerPage = useCallback(
+    async (n: number): Promise<Page> => {
+      const qs = new URLSearchParams({ page: String(n), page_size: String(PAR_PAGE) })
+      if (boutiqueId != null) qs.set('vendeur', String(boutiqueId))
+      if (alleeId != null) qs.set('allee', String(alleeId))
+      if (marketplace && ville) qs.set('ville', ville)
+      if (cat) qs.set('categorie', cat)
+      if (recherche) qs.set('q', recherche)
+      return apiFetch<Page>(`produits/?${qs}`, { auth: false })
+    },
+    [boutiqueId, alleeId, marketplace, ville, cat, recherche],
   )
 
-  const filtered = useMemo(
-    () =>
-      products.filter(
-        (p) =>
-          (boutiqueId == null || p.vendeur_id === boutiqueId) &&
-          (alleeId == null || p.allee === alleeId) &&
-          (cat === 'Tous' || p.categorie === cat) &&
-          (p.nom.toLowerCase().includes(query.toLowerCase()) ||
-            p.vendeur.toLowerCase().includes(query.toLowerCase())),
-      ),
-    [products, cat, query, boutiqueId, alleeId],
-  )
+  // première page : à chaque changement de filtre
+  useEffect(() => {
+    const id = ++demande.current
+    setProductsLoading(true)
+    setErreur(false)
+    chargerPage(1)
+      .then((d) => {
+        if (id !== demande.current) return
+        setProducts(d.results.map(normaliserProduit))
+        setTotal(d.count)
+        setPage(1)
+      })
+      .catch(() => {
+        if (id !== demande.current) return
+        setProducts([])
+        setTotal(0)
+        setErreur(true)
+      })
+      .finally(() => {
+        if (id === demande.current) setProductsLoading(false)
+      })
+  }, [chargerPage, catalogVersion, essai])
+
+  // « Voir plus » : ajoute la page suivante à la suite
+  async function voirPlus() {
+    const id = demande.current
+    setLoadingMore(true)
+    try {
+      const d = await chargerPage(page + 1)
+      if (id !== demande.current) return
+      const nouveaux = d.results.map(normaliserProduit)
+      setProducts((cur) => [...cur, ...nouveaux.filter((n) => !cur.some((c) => c.id === n.id))])
+      setTotal(d.count)
+      setPage(page + 1)
+    } catch {
+      // on garde ce qui est affiché ; le bouton reste là pour réessayer
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
+  const filtered = products
+  const reste = Math.max(total - products.length, 0)
 
   function handleAdd(p: Product) {
     addToCart(p)
@@ -80,22 +188,43 @@ export function Catalog({
               className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
             />
           </div>
+          {marketplace && villes.length > 0 && (
+            <label className="glass flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm">
+              <MapPin className="size-4 text-muted-foreground" />
+              <span className="sr-only">Ville</span>
+              <select
+                value={ville}
+                onChange={(e) => choisirVille(e.target.value)}
+                className="bg-transparent outline-none"
+              >
+                <option value="">Toutes les villes</option>
+                {villes.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        {categories.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            {categories.map((c) => (
+            {[{ nom: '', nb: 0 }, ...categories].map((c) => (
               <button
-                key={c}
-                onClick={() => setCat(c)}
+                key={c.nom || 'tous'}
+                onClick={() => setCat(c.nom)}
                 className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                  cat === c
+                  cat === c.nom
                     ? 'bg-primary text-primary-foreground'
                     : 'glass text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {c}
+                {c.nom || 'Tous'}
+                {c.nom && <span className="ml-1.5 text-xs opacity-70">{c.nb}</span>}
               </button>
             ))}
           </div>
-        </div>
+        )}
       </div>
 
       {productsLoading ? (
@@ -225,8 +354,35 @@ export function Catalog({
 
           {filtered.length === 0 && (
             <GlassCard className="col-span-full p-12 text-center text-muted-foreground">
-              Aucun produit ne correspond à votre recherche.
+              {erreur ? (
+                <>
+                  Impossible de charger les produits.{' '}
+                  <button onClick={() => setEssai((n) => n + 1)} className="underline">
+                    Réessayer
+                  </button>
+                </>
+              ) : (
+                'Aucun produit ne correspond à votre recherche.'
+              )}
             </GlassCard>
+          )}
+        </div>
+      )}
+
+      {!productsLoading && filtered.length > 0 && (
+        <div className="mt-8 flex flex-col items-center gap-2">
+          <p className="text-sm text-muted-foreground">
+            {filtered.length} sur {total} produit{total > 1 ? 's' : ''}
+          </p>
+          {reste > 0 && (
+            <button
+              onClick={voirPlus}
+              disabled={loadingMore}
+              className="glass flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold transition hover:-translate-y-0.5 disabled:opacity-60"
+            >
+              {loadingMore && <Spinner />}
+              Voir plus ({Math.min(reste, PAR_PAGE)} de plus)
+            </button>
           )}
         </div>
       )}
