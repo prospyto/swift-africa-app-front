@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { formatXOF, useApp } from '@/lib/store'
 import type { Product } from '@/lib/types'
 import { ProductReviews } from '@/components/product-reviews'
+import { QuestionsProduit } from '@/components/questions'
 import { DeliveryEstimate } from '@/components/delivery-estimate'
 
 interface ProductModalProps {
@@ -164,6 +165,7 @@ export function ProductModal({ product, onClose, onAddCart, onOpenBoutique }: Pr
             </div>
 
             <DeliveryEstimate productId={product.id} />
+            <QuestionsProduit productId={product.id} />
             <ProductReviews productId={product.id} connecte={!!user} />
           </div>
         </div>

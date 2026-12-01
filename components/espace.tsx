@@ -1,5 +1,6 @@
 'use client'
 
+import { QuestionsInbox } from '@/components/questions'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Wallet,
@@ -109,6 +110,7 @@ function BuyerSpace() {
         <Stat icon={Star} label="Score acheteur" value={formatScore(user?.scores?.acheteur)} />
       </div>
       <WalletCard />
+      <div className="lg:col-span-2"><QuestionsInbox titre="Mes questions aux vendeurs" /></div>
     </div>
   )
 }
@@ -192,6 +194,8 @@ function SellerSpace() {
         <Stat icon={Percent} label="Commission plateforme" value="3 %" accent="primary" />
         <Stat icon={Star} label="Score vendeur" value={formatScore(user?.scores?.vendeur)} accent="success" />
       </div>
+
+      <QuestionsInbox />
 
       <ShopManager
         nbAComplete={publies.filter((p) => !p.description?.trim() || !p.allee).length}
