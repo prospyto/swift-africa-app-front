@@ -19,6 +19,8 @@ const ROLES = [
       'Code OTP pour valider la livraison',
     ],
     cta: 'Je veux acheter',
+    // l'acheteur peut parcourir le marché sans compte
+    href: '/app',
   },
   {
     icon: Store,
@@ -34,6 +36,7 @@ const ROLES = [
       '0% de commission les 2 premiers mois',
     ],
     cta: 'Je veux vendre',
+    href: '/app?auth=register',
     featured: true,
   },
   {
@@ -50,6 +53,7 @@ const ROLES = [
       'GPS intégré pour vous guider',
     ],
     cta: 'Je veux livrer',
+    href: '/app?auth=register',
   },
 ]
 
@@ -181,7 +185,7 @@ function RoleCard({ role, i, visible }: { role: typeof ROLES[0]; i: number; visi
         </ul>
 
         <Link
-          href="/app"
+          href={role.href}
           className="wave-btn relative flex items-center justify-center gap-2 overflow-hidden rounded-2xl py-3.5 text-sm font-bold transition-all hover:scale-105"
           style={
             role.featured

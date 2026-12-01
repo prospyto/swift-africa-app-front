@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { PackageSearch, Search, SlidersHorizontal, X } from 'lucide-react'
+import { MapPin, PackageSearch, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Skeleton } from '@/components/glass'
 import { ProductCard } from '@/components/product-card'
 import { ProductModal } from '@/components/product-modal'
@@ -134,6 +134,8 @@ export function Catalog({
 
   const ouvrirBoutique = boutiqueId == null ? onOpenBoutique : undefined
   const afficherChamp = mode !== 'accueil' || !onOpenSearch
+  // Écran de recherche encore vierge : on propose des pistes plutôt que de lister tout le catalogue.
+  const rechercheVide = mode === 'recherche' && !query.trim() && cat === 'Tous' && !ville && !prixMin && !prixMax
 
   return (
     <section className="mx-auto max-w-7xl px-3 pb-6 pt-4 md:px-6">
@@ -269,7 +271,7 @@ export function Catalog({
       )}
 
       {/* Résultats */}
-      {!productsLoading && portee.length > 0 && (
+      {!productsLoading && portee.length > 0 && !rechercheVide && (
         <div className="mb-3 mt-4 flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {resultats.length} produit{resultats.length > 1 ? 's' : ''}
@@ -294,6 +296,33 @@ export function Catalog({
               </div>
             </div>
           ))}
+        </div>
+      ) : rechercheVide ? (
+        <div className="mt-6 grid gap-5">
+          <div>
+            <h2 className="text-lg font-bold">Que cherchez-vous ?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Tapez un mot, ou choisissez une catégorie ci-dessus ou une ville ci-dessous.
+            </p>
+          </div>
+          {villes.length > 0 && (
+            <div>
+              <p className="mb-2 text-sm font-semibold">Par ville</p>
+              <div className="flex flex-wrap gap-2">
+                {villes.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setVille(v)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium transition-colors hover:border-primary hover:text-primary"
+                  >
+                    <MapPin className="size-3.5" />
+                    {v}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : resultats.length === 0 ? (
         <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-black/15 bg-white/60 px-6 py-14 text-center">

@@ -29,9 +29,12 @@ const FEATURES = [
   { icon: Zap,         label: 'Commission 0% — 2 mois', color: '#8b5cf6' },
 ]
 
-export function AuthScreen({ onClose }: { onClose?: () => void } = {}) {
+export function AuthScreen({
+  onClose,
+  initialMode = 'login',
+}: { onClose?: () => void; initialMode?: 'login' | 'register' } = {}) {
   const { login, register, loginWithGoogle } = useApp()
-  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode)
   // Compte Google inconnu : on garde le jeton le temps de choisir un rôle
   const [pendingGoogle, setPendingGoogle] = useState<
     { credential: string; email: string; prenom: string } | null

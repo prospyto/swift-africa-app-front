@@ -44,6 +44,7 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
   // Visiteur : l'écran de connexion s'ouvre sur demande. `fromCart` sert à
   // rouvrir le panier juste après la connexion.
   const [authOpen, setAuthOpen] = useState(false)
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [fromCart, setFromCart] = useState(false)
   // Boutique ouverte (page publique), au-dessus de l'onglet courant
   const [boutiqueId, setBoutiqueIdBrut] = useState<number | string | null>(initialBoutique ?? null)
@@ -68,6 +69,17 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
   // Quand le rôle change, revenir au premier onglet
   const currentTab = tabs.some((t) => t.id === tab) ? tab : tabs[0].id
 
+  // Lien venant de la page de vente : /app?auth=login ou /app?auth=register ouvre directement l'écran voulu.
+  useEffect(() => {
+    const demande = new URLSearchParams(window.location.search).get('auth')
+    if (demande === 'login' || demande === 'register') {
+      setAuthMode(demande)
+      setAuthOpen(true)
+      // on nettoie l'adresse pour qu'un rechargement ne rouvre pas l'écran
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+  }, [])
+
   // Après connexion depuis le panier d'un visiteur : l'acheteur retrouve son panier.
   useEffect(() => {
     if (user && fromCart) {
@@ -86,10 +98,10 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
   }
 
   if (!user) {
-    if (authOpen) return <AuthScreen onClose={() => setAuthOpen(false)} />
+    if (authOpen) return <AuthScreen initialMode={authMode} onClose={() => setAuthOpen(false)} />
     return (
       <div className="min-h-screen pb-12">
-        <GuestBar onOpenCart={() => setCartOpen(true)} onLogin={() => setAuthOpen(true)} />
+        <GuestBar onOpenCart={() => setCartOpen(true)} onLogin={() => { setAuthMode('login'); setAuthOpen(true) }} />
         {boutiqueId != null ? (
           <BoutiquePage id={boutiqueId} onBack={() => setBoutiqueId(null)} />
         ) : (

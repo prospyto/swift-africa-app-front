@@ -56,8 +56,8 @@ export function Footer() {
           <div>
             <h3 className="mb-4 text-sm font-bold uppercase tracking-widest text-gray-400">Navigation</h3>
             <ul className="space-y-3 text-sm text-gray-300">
-              <li><Link href="/app" className="hover:text-[#ff6b00] transition">Accéder à l'application</Link></li>
-              <li><Link href="/app" className="hover:text-[#ff6b00] transition">Créer un compte</Link></li>
+              <li><Link href="/app" className="hover:text-[#ff6b00] transition">Accéder au marché</Link></li>
+              <li><Link href="/app?auth=register" className="hover:text-[#ff6b00] transition">Créer un compte</Link></li>
               <li><Link href="/#roles" className="hover:text-[#ff6b00] transition">Qui sommes-nous</Link></li>
               <li><Link href="/#partenariat" className="hover:text-[#ff6b00] transition">Devenir partenaire</Link></li>
               <li><Link href="/#faq" className="hover:text-[#ff6b00] transition">FAQ</Link></li>
