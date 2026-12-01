@@ -1,19 +1,22 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { X, ShoppingCart, MapPin, ChevronLeft, ChevronRight, Check } from 'lucide-react'
+import { X, ShoppingBag, MapPin, ChevronLeft, ChevronRight, Check, Store } from 'lucide-react'
 import Image from 'next/image'
-import { formatXOF } from '@/lib/store'
+import { formatXOF, useApp } from '@/lib/store'
 import type { Product } from '@/lib/types'
 
 interface ProductModalProps {
   product: Product | null
   onClose: () => void
   onAddCart: (p: Product) => void
-  inCart: boolean
+  /** absent quand on est déjà dans la boutique du produit */
+  onOpenBoutique?: (id: number) => void
 }
 
-export function ProductModal({ product, onClose, onAddCart, inCart }: ProductModalProps) {
+export function ProductModal({ product, onClose, onAddCart, onOpenBoutique }: ProductModalProps) {
+  const { cart } = useApp()
+  const inCart = product ? cart.some((i) => i.product.id === product.id) : false
   const [currentImg, setCurrentImg] = useState(0)
   const [added, setAdded] = useState(false)
 
@@ -122,10 +125,30 @@ export function ProductModal({ product, onClose, onAddCart, inCart }: ProductMod
               </span>
             </div>
 
-            {/* Vendeur & Ville */}
+            {/* Boutique du produit : accès direct à ses autres produits */}
+            {onOpenBoutique && product.vendeur_id != null ? (
+              <button
+                type="button"
+                onClick={() => onOpenBoutique(product.vendeur_id as number)}
+                className="mb-2 flex w-full items-center justify-between gap-3 rounded-2xl border border-black/[0.06] bg-gray-50 px-4 py-3 text-left transition hover:bg-gray-100"
+              >
+                <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                  <Store className="size-4 shrink-0 text-primary" />
+                  <span className="truncate">{product.vendeur}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-primary">
+                  Visiter la boutique <ChevronRight className="size-4" />
+                </span>
+              </button>
+            ) : (
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <Store className="size-4 shrink-0 text-primary" />
+                {product.vendeur}
+              </div>
+            )}
             <div className="mb-4 flex items-center gap-1.5 text-sm text-gray-500">
               <MapPin className="size-4 shrink-0" />
-              <span>{product.vendeur} · {product.ville}</span>
+              <span>{product.ville}</span>
             </div>
 
             {/* Description COMPLÈTE avec scroll */}
@@ -169,9 +192,9 @@ export function ProductModal({ product, onClose, onAddCart, inCart }: ProductMod
             ) : added ? (
               <><Check className="size-4" /> Ajouté !</>
             ) : inCart ? (
-              <><ShoppingCart className="size-4" /> Encore</>
+              <><ShoppingBag className="size-4" /> Encore</>
             ) : (
-              <><ShoppingCart className="size-4" /> Ajouter</>
+              <><ShoppingBag className="size-4" /> Ajouter</>
             )}
           </button>
         </div>

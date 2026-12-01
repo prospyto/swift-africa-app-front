@@ -7,23 +7,24 @@ import { Navbar } from '@/components/navbar'
 import { BottomNav } from '@/components/bottom-nav'
 import { GuestBar } from '@/components/guest-bar'
 import { Catalog } from '@/components/catalog'
-import { BoutiquesList } from '@/components/boutiques-list'
 import { VendeurAccueil } from '@/components/vendeur-accueil'
 import { Parametres } from '@/components/parametres'
 import { BoutiquePage } from '@/components/boutique-page'
 import { Orders } from '@/components/orders'
 import { Espace } from '@/components/espace'
 import { CartDrawer } from '@/components/cart-drawer'
+import { CartPage } from '@/components/cart-page'
 import { Spinner } from '@/components/glass'
 import { ToastProvider } from '@/components/toast'
 
 // Onglets selon le rôle actif
 const TABS_BY_ROLE = {
   acheteur: [
-    { id: 'boutiques', label: 'Boutiques' },
-    { id: 'catalogue', label: 'Produits' },
-    { id: 'commandes', label: 'Mes commandes' },
-    { id: 'espace', label: 'Mon espace' },
+    { id: 'accueil', label: 'Accueil' },
+    { id: 'recherche', label: 'Recherche' },
+    { id: 'panier', label: 'Panier' },
+    { id: 'commandes', label: 'Commandes' },
+    { id: 'espace', label: 'Profil' },
   ],
   vendeur: [
     { id: 'accueil', label: 'Accueil' },
@@ -38,12 +39,13 @@ const TABS_BY_ROLE = {
 
 function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
   const { user, ready, mode } = useApp()
+  // Panier en tiroir : réservé au visiteur (l'acheteur connecté a l'onglet Panier).
   const [cartOpen, setCartOpen] = useState(false)
   // Visiteur : l'écran de connexion s'ouvre sur demande. `fromCart` sert à
   // rouvrir le panier juste après la connexion.
   const [authOpen, setAuthOpen] = useState(false)
   const [fromCart, setFromCart] = useState(false)
-  // Boutique ouverte (page publique), au-dessus du catalogue
+  // Boutique ouverte (page publique), au-dessus de l'onglet courant
   const [boutiqueId, setBoutiqueIdBrut] = useState<number | string | null>(initialBoutique ?? null)
   const setBoutiqueId = (v: number | string | null) => {
     setBoutiqueIdBrut(v)
@@ -66,11 +68,10 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
   // Quand le rôle change, revenir au premier onglet
   const currentTab = tabs.some((t) => t.id === tab) ? tab : tabs[0].id
 
-  // Après connexion depuis le panier : on rouvre le panier (acheteur seulement,
-  // le panier n'existe pas pour les autres rôles).
+  // Après connexion depuis le panier d'un visiteur : l'acheteur retrouve son panier.
   useEffect(() => {
     if (user && fromCart) {
-      if (user.role === 'acheteur') setCartOpen(true)
+      if (user.role === 'acheteur') setTab('panier')
       setFromCart(false)
       setAuthOpen(false)
     }
@@ -92,7 +93,7 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
         {boutiqueId != null ? (
           <BoutiquePage id={boutiqueId} onBack={() => setBoutiqueId(null)} />
         ) : (
-          <BoutiquesList onOpenBoutique={setBoutiqueId} />
+          <Catalog variant="accueil" onOpenBoutique={setBoutiqueId} />
         )}
         <CartDrawer
           guest
@@ -105,11 +106,14 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
     )
   }
 
+  const surTab = (t: string) => { setBoutiqueId(null); setSettingsOpen(false); setTab(t) }
+  const libre = !settingsOpen && boutiqueId == null
+  const acheteur = activeRole === 'acheteur'
+
   return (
     <div className="min-h-screen pb-28">
       <Navbar
         onTab={(t) => { setSettingsOpen(false); setTab(t) }}
-        onOpenCart={() => setCartOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenConversation={(commandeId, avecRole) => {
           setOpenConversationFor({ commandeId, avecRole })
@@ -118,29 +122,30 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
         }}
       />
       {settingsOpen && <Parametres onBack={() => setSettingsOpen(false)} />}
-      {!settingsOpen && boutiqueId == null && currentTab === 'accueil' && <VendeurAccueil onTab={setTab} />}
       {!settingsOpen && boutiqueId != null && (
         <BoutiquePage id={boutiqueId} onBack={() => setBoutiqueId(null)} />
       )}
-      {!settingsOpen && boutiqueId == null && currentTab === 'boutiques' && (
-        <BoutiquesList onOpenBoutique={setBoutiqueId} />
+
+      {libre && currentTab === 'accueil' && !acheteur && <VendeurAccueil onTab={setTab} />}
+      {libre && currentTab === 'accueil' && acheteur && (
+        <Catalog variant="accueil" onOpenBoutique={setBoutiqueId} onOpenSearch={() => setTab('recherche')} />
       )}
-      {!settingsOpen && boutiqueId == null && currentTab === 'catalogue' && (
-        <Catalog onOpenBoutique={setBoutiqueId} />
+      {libre && currentTab === 'recherche' && <Catalog variant="recherche" onOpenBoutique={setBoutiqueId} />}
+      {libre && currentTab === 'panier' && (
+        <CartPage
+          onOrdered={(restant) => { if (restant === 0) setTab('commandes') }}
+          onBrowse={() => setTab('accueil')}
+          onOpenBoutique={setBoutiqueId}
+        />
       )}
-      {!settingsOpen && boutiqueId == null && currentTab === 'commandes' && (
+      {libre && currentTab === 'commandes' && (
         <Orders
           openConversationFor={openConversationFor}
           onConversationOpened={() => setOpenConversationFor(null)}
         />
       )}
-      {!settingsOpen && boutiqueId == null && currentTab === 'espace' && <Espace />}
-      <BottomNav tabs={tabs} tab={currentTab} onTab={(t) => { setBoutiqueId(null); setSettingsOpen(false); setTab(t) }} role={activeRole} />
-      <CartDrawer
-        open={cartOpen}
-        onClose={() => setCartOpen(false)}
-        onOrdered={() => setTab('commandes')}
-      />
+      {libre && currentTab === 'espace' && <Espace />}
+      <BottomNav tabs={tabs} tab={currentTab} onTab={surTab} role={activeRole} />
     </div>
   )
 }

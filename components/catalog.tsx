@@ -1,243 +1,364 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import Image from 'next/image'
-import { MapPin, Plus, Check, Search } from 'lucide-react'
-import { GlassCard, Skeleton } from '@/components/glass'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { PackageSearch, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Skeleton } from '@/components/glass'
+import { ProductCard } from '@/components/product-card'
 import { ProductModal } from '@/components/product-modal'
-import { useApp, formatXOF } from '@/lib/store'
+import { useApp } from '@/lib/store'
 import type { Product } from '@/lib/types'
+
+/**
+ * accueil   : parcourir les produits par catégorie
+ * recherche : trouver un produit précis (recherche + filtres + tri)
+ * boutique  : produits d'une seule boutique (page boutique)
+ */
+type Variant = 'accueil' | 'recherche' | 'boutique'
+
+const PAR_PAGE = 20
+
+const TRIS = [
+  { id: 'pertinence', label: 'Pertinence' },
+  { id: 'recents', label: 'Nouveautés' },
+  { id: 'prix-asc', label: 'Prix croissant' },
+  { id: 'prix-desc', label: 'Prix décroissant' },
+] as const
+type Tri = (typeof TRIS)[number]['id']
+
+const prixDe = (p: Product) => p.prix_solde ?? p.prix
+const normaliser = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+
+const champ =
+  'w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/25'
 
 export function Catalog({
   boutiqueId,
   alleeId,
+  variant,
   onOpenBoutique,
+  onOpenSearch,
 }: {
   /** si défini : n'affiche que les produits de cette boutique */
   boutiqueId?: number
   /** avec boutiqueId : n'affiche que cette allée */
   alleeId?: number | null
+  variant?: Variant
   onOpenBoutique?: (id: number) => void
+  /** accueil : ouvre l'écran de recherche (sinon la recherche est affichée directement) */
+  onOpenSearch?: () => void
 }) {
-  const { products, productsLoading, addToCart, cart } = useApp()
+  const mode: Variant = variant ?? (boutiqueId != null ? 'boutique' : 'accueil')
+  const { products, productsLoading, addToCart } = useApp()
+
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState('Tous')
+  const [ville, setVille] = useState('')
+  const [prixMin, setPrixMin] = useState('')
+  const [prixMax, setPrixMax] = useState('')
+  const [tri, setTri] = useState<Tri>('pertinence')
+  const [filtresOuverts, setFiltresOuverts] = useState(false)
+  const [visibles, setVisibles] = useState(PAR_PAGE)
   const [added, setAdded] = useState<number | null>(null)
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
+  const [selected, setSelected] = useState<Product | null>(null)
+  const champRecherche = useRef<HTMLInputElement>(null)
 
-  const categories = useMemo(
-    () => [
-      'Tous',
-      ...Array.from(
-        new Set(
-          products.filter((p) => boutiqueId == null || p.vendeur_id === boutiqueId).map((p) => p.categorie),
-        ),
-      ),
-    ],
-    [products, boutiqueId],
-  )
+  // L'écran de recherche s'ouvre prêt à taper.
+  useEffect(() => {
+    if (mode === 'recherche') champRecherche.current?.focus()
+  }, [mode])
 
-  const filtered = useMemo(
+  const portee = useMemo(
     () =>
       products.filter(
-        (p) =>
-          (boutiqueId == null || p.vendeur_id === boutiqueId) &&
-          (alleeId == null || p.allee === alleeId) &&
-          (cat === 'Tous' || p.categorie === cat) &&
-          (p.nom.toLowerCase().includes(query.toLowerCase()) ||
-            p.vendeur.toLowerCase().includes(query.toLowerCase())),
+        (p) => (boutiqueId == null || p.vendeur_id === boutiqueId) && (alleeId == null || p.allee === alleeId),
       ),
-    [products, cat, query, boutiqueId, alleeId],
+    [products, boutiqueId, alleeId],
   )
 
-  function handleAdd(p: Product) {
+  const categories = useMemo(() => ['Tous', ...Array.from(new Set(portee.map((p) => p.categorie))).sort()], [portee])
+  const villes = useMemo(() => Array.from(new Set(portee.map((p) => p.ville).filter(Boolean))).sort(), [portee])
+
+  const resultats = useMemo(() => {
+    const q = normaliser(query.trim())
+    const min = prixMin ? Number(prixMin) : null
+    const max = prixMax ? Number(prixMax) : null
+
+    const liste = portee.filter((p) => {
+      if (cat !== 'Tous' && p.categorie !== cat) return false
+      if (ville && p.ville !== ville) return false
+      const prix = prixDe(p)
+      if (min != null && prix < min) return false
+      if (max != null && prix > max) return false
+      if (!q) return true
+      return (
+        normaliser(p.nom).includes(q) ||
+        normaliser(p.vendeur).includes(q) ||
+        normaliser(p.categorie).includes(q) ||
+        normaliser(p.description || '').includes(q)
+      )
+    })
+
+    if (tri === 'prix-asc') return [...liste].sort((a, b) => prixDe(a) - prixDe(b))
+    if (tri === 'prix-desc') return [...liste].sort((a, b) => prixDe(b) - prixDe(a))
+    if (tri === 'recents') return [...liste].sort((a, b) => b.id - a.id)
+    if (q) {
+      // pertinence : un nom qui contient le mot passe avant une simple mention ailleurs
+      const score = (p: Product) => (normaliser(p.nom).includes(q) ? 2 : normaliser(p.categorie).includes(q) ? 1 : 0)
+      return [...liste].sort((a, b) => score(b) - score(a))
+    }
+    return liste
+  }, [portee, cat, ville, prixMin, prixMax, tri, query])
+
+  // Toute modification de la sélection repart de la première page.
+  useEffect(() => {
+    setVisibles(PAR_PAGE)
+  }, [cat, ville, prixMin, prixMax, tri, query, boutiqueId, alleeId])
+
+  const nbFiltres = (ville ? 1 : 0) + (prixMin || prixMax ? 1 : 0) + (tri !== 'pertinence' ? 1 : 0)
+  const filtresActifs = nbFiltres > 0 || cat !== 'Tous' || query.trim() !== ''
+
+  function reinitialiser() {
+    setQuery('')
+    setCat('Tous')
+    setVille('')
+    setPrixMin('')
+    setPrixMax('')
+    setTri('pertinence')
+  }
+
+  function ajouter(p: Product) {
     addToCart(p)
     setAdded(p.id)
     setTimeout(() => setAdded((cur) => (cur === p.id ? null : cur)), 1200)
   }
 
-  return (
-    <section className="mx-auto max-w-7xl px-3 py-6 md:px-6 md:py-8">
-      <div className="mb-6 flex flex-col gap-4">
-        {boutiqueId == null && (
-        <div>
-          <h1 className="text-balance text-3xl font-bold tracking-tight md:text-4xl">
-            Trouvez tout ce dont vous avez besoin
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Des produits de vendeurs de confiance, livrés chez vous.
-          </p>
-        </div>
-        )}
+  const ouvrirBoutique = boutiqueId == null ? onOpenBoutique : undefined
+  const afficherChamp = mode !== 'accueil' || !onOpenSearch
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="glass flex flex-1 items-center gap-2 rounded-2xl px-4 py-2.5">
-            <Search className="size-4 text-muted-foreground" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher un produit, un vendeur…"
-              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {categories.map((c) => (
+  return (
+    <section className="mx-auto max-w-7xl px-3 pb-6 pt-4 md:px-6">
+      {/* Recherche */}
+      {mode === 'accueil' && onOpenSearch ? (
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          className="flex w-full items-center gap-2.5 rounded-2xl border border-black/10 bg-white px-4 py-3 text-left text-sm text-muted-foreground shadow-[0_1px_2px_rgba(17,24,39,0.04)] transition hover:border-black/20"
+        >
+          <Search className="size-4 shrink-0" />
+          Rechercher un produit ou une boutique
+        </button>
+      ) : (
+        afficherChamp && (
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                ref={champRecherche}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={mode === 'boutique' ? 'Rechercher dans cette boutique' : 'Rechercher un produit ou une boutique'}
+                aria-label="Rechercher"
+                className={`${champ} pl-10`}
+              />
+            </div>
+            {mode === 'recherche' && (
               <button
-                key={c}
-                onClick={() => setCat(c)}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition ${
-                  cat === c
-                    ? 'bg-primary text-primary-foreground'
-                    : 'glass text-muted-foreground hover:text-foreground'
+                type="button"
+                onClick={() => setFiltresOuverts((v) => !v)}
+                aria-expanded={filtresOuverts}
+                aria-label="Filtres"
+                className={`relative flex size-[42px] shrink-0 items-center justify-center rounded-xl border transition ${
+                  filtresOuverts || nbFiltres > 0
+                    ? 'border-primary bg-accent text-primary'
+                    : 'border-black/10 bg-white text-foreground'
                 }`}
               >
-                {c}
+                <SlidersHorizontal className="size-[18px]" />
+                {nbFiltres > 0 && (
+                  <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                    {nbFiltres}
+                  </span>
+                )}
               </button>
-            ))}
+            )}
+          </div>
+        )
+      )}
+
+      {/* Filtres (écran de recherche) */}
+      {mode === 'recherche' && filtresOuverts && (
+        <div className="mt-3 grid gap-3 rounded-2xl border border-black/[0.06] bg-white p-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="f-ville" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Ville
+            </label>
+            <select id="f-ville" value={ville} onChange={(e) => setVille(e.target.value)} className={champ}>
+              <option value="">Toutes les villes</option>
+              {villes.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="f-tri" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Trier par
+            </label>
+            <select id="f-tri" value={tri} onChange={(e) => setTri(e.target.value as Tri)} className={champ}>
+              {TRIS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <p className="mb-1 text-xs font-medium text-muted-foreground">Prix (FCFA)</p>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={prixMin}
+                onChange={(e) => setPrixMin(e.target.value)}
+                placeholder="Minimum"
+                aria-label="Prix minimum"
+                className={champ}
+              />
+              <span className="text-muted-foreground">à</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={prixMax}
+                onChange={(e) => setPrixMax(e.target.value)}
+                placeholder="Maximum"
+                aria-label="Prix maximum"
+                className={champ}
+              />
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {productsLoading ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <GlassCard key={i} className="overflow-hidden p-4">
-              <Skeleton className="aspect-[4/3] w-full" />
-              <Skeleton className="mt-4 h-5 w-3/4" />
-              <Skeleton className="mt-2 h-4 w-1/2" />
-              <Skeleton className="mt-4 h-10 w-full" />
-            </GlassCard>
+      {/* Catégories */}
+      {categories.length > 2 && (
+        <div
+          role="group"
+          aria-label="Catégories"
+          className="-mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden"
+        >
+          {categories.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCat(c)}
+              aria-pressed={cat === c}
+              className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                cat === c
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-black/10 bg-white text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {c}
+            </button>
           ))}
         </div>
-      ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((p) => {
-            const inCart = cart.some((i) => i.product.id === p.id)
-            const onSale = p.prix_solde != null && p.prix_solde < p.prix
-            const epuise = p.stock === 0
-            return (
-              <GlassCard
-                key={p.id}
-                onClick={() => setSelectedProduct(p)}
-                className="group flex flex-col overflow-hidden p-4 transition hover:-translate-y-1 cursor-pointer"
-              >
-                <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-secondary">
-                  <Image
-                    src={p.image_url || p.image || '/placeholder.svg'}
-                    alt={p.nom}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
-                    className="object-cover transition duration-500 group-hover:scale-105"
-                  />
-                  {epuise && (
-                    <span className="absolute right-3 top-3 rounded-full bg-foreground/80 px-3 py-1 text-xs font-bold text-background">
-                      Épuisé
-                    </span>
-                  )}
-                  {p.stock === 1 && (
-                    <span className="absolute right-3 top-3 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">
-                      Pièce unique
-                    </span>
-                  )}
-                  {onSale && (
-                    <span className="absolute left-3 top-3 rounded-full bg-success px-3 py-1 text-xs font-bold text-success-foreground">
-                      Solde
-                    </span>
-                  )}
-                </div>
+      )}
 
-                <div className="mt-4 flex flex-1 flex-col">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-bold leading-snug">{p.nom}</h3>
-                    <span className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-foreground">
-                      {p.categorie}
-                    </span>
-                  </div>
-                  <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">
-                    {p.description}
-                  </p>
-                  <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
-                    <MapPin className="size-3.5" />
-                    {onOpenBoutique && p.vendeur_id != null && boutiqueId == null ? (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onOpenBoutique(p.vendeur_id as number)
-                        }}
-                        className="underline-offset-2 hover:text-foreground hover:underline"
-                      >
-                        {p.vendeur}
-                      </button>
-                    ) : (
-                      p.vendeur
-                    )}{' '}
-                    · {p.ville}
-                  </div>
-
-                  <div className="mt-4 flex items-end justify-between gap-3">
-                    <div>
-                      {onSale ? (
-                        <>
-                          <p className="text-lg font-bold text-success">
-                            {formatXOF(p.prix_solde as number)}
-                          </p>
-                          <p className="text-xs text-muted-foreground line-through">
-                            {formatXOF(p.prix)}
-                          </p>
-                        </>
-                      ) : (
-                        <p className="text-lg font-bold">{formatXOF(p.prix)}</p>
-                      )}
-                    </div>
-                    <button
-                      disabled={epuise}
-                      onClick={(e) => {
-                        // sans ça, le clic remonte à la carte et ouvre aussi la fiche produit
-                        e.stopPropagation()
-                        handleAdd(p)
-                      }}
-                      className={`glass-cta flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-semibold transition ${
-                        epuise
-                          ? 'cursor-not-allowed bg-secondary text-muted-foreground'
-                          : added === p.id
-                          ? 'bg-success text-success-foreground'
-                          : 'bg-primary text-primary-foreground hover:bg-primary/90'
-                      }`}
-                    >
-                      {epuise ? (
-                        'Épuisé'
-                      ) : added === p.id ? (
-                        <>
-                          <Check className="size-4" /> Ajouté
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="size-4" />
-                          {inCart ? 'Encore' : 'Panier'}
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </GlassCard>
-            )
-          })}
-
-          {filtered.length === 0 && (
-            <GlassCard className="col-span-full p-12 text-center text-muted-foreground">
-              Aucun produit ne correspond à votre recherche.
-            </GlassCard>
+      {/* Résultats */}
+      {!productsLoading && portee.length > 0 && (
+        <div className="mb-3 mt-4 flex items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {resultats.length} produit{resultats.length > 1 ? 's' : ''}
+          </p>
+          {filtresActifs && (
+            <button type="button" onClick={reinitialiser} className="flex items-center gap-1 text-sm font-medium text-primary">
+              <X className="size-3.5" /> Réinitialiser
+            </button>
           )}
         </div>
       )}
-      {/* Modal produit */}
+
+      {productsLoading ? (
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white">
+              <Skeleton className="aspect-square w-full rounded-none" />
+              <div className="p-3">
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="mt-2 h-3 w-1/2" />
+                <Skeleton className="mt-4 h-5 w-2/5" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : resultats.length === 0 ? (
+        <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-black/15 bg-white/60 px-6 py-14 text-center">
+          <PackageSearch className="size-9 text-muted-foreground/60" />
+          <div>
+            <p className="font-semibold">
+              {portee.length === 0 ? 'Aucun produit pour le moment' : 'Aucun produit trouvé'}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {portee.length === 0
+                ? 'Revenez bientôt : les vendeurs publient de nouveaux produits.'
+                : 'Essayez un autre mot ou retirez un filtre.'}
+            </p>
+          </div>
+          {filtresActifs && portee.length > 0 && (
+            <button
+              type="button"
+              onClick={reinitialiser}
+              className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            >
+              Réinitialiser la recherche
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {resultats.slice(0, visibles).map((p) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                added={added === p.id}
+                onOpen={() => setSelected(p)}
+                onAdd={() => ajouter(p)}
+                onOpenBoutique={ouvrirBoutique}
+              />
+            ))}
+          </div>
+          {resultats.length > visibles && (
+            <div className="mt-6 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibles((n) => n + PAR_PAGE)}
+                className="rounded-xl border border-black/10 bg-white px-6 py-2.5 text-sm font-semibold transition hover:border-black/25"
+              >
+                Afficher plus ({resultats.length - visibles})
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
       <ProductModal
-        product={selectedProduct}
-        onClose={() => setSelectedProduct(null)}
-        onAddCart={(p) => { addToCart(p); setAdded(p.id); setTimeout(() => setAdded(cur => cur === p.id ? null : cur), 1200) }}
-        inCart={selectedProduct ? cart.some(i => i.product.id === selectedProduct.id) : false}
+        product={selected}
+        onClose={() => setSelected(null)}
+        onAddCart={ajouter}
+        onOpenBoutique={
+          ouvrirBoutique
+            ? (id) => {
+                setSelected(null)
+                ouvrirBoutique(id)
+              }
+            : undefined
+        }
       />
     </section>
   )
 }
-

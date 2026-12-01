@@ -6,12 +6,9 @@ import { X, Minus, Plus, Trash2, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/glass'
 import { useApp, formatXOF } from '@/lib/store'
+import { VILLES } from '@/lib/villes'
 import { useToast } from '@/components/toast'
 
-const VILLES = [
-  'Cotonou', 'Porto-Novo', 'Abomey-Calavi', 'Parakou',
-  'Dakar', 'Abidjan', 'Bamako', 'Niamey', 'Lomé',
-]
 
 export function CartDrawer({
   open,

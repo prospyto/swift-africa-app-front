@@ -58,8 +58,11 @@ interface AppState {
   clearCart: () => void
   cartTotal: number
   cartCount: number
-  /** Une commande par boutique : renvoie les commandes créées. */
-  checkout: (adresse: string, ville: string, etiquette?: string) => Promise<Order[]>
+  /**
+   * Une commande par boutique : renvoie les commandes créées.
+   * Avec `boutiqueKey`, ne commande que les produits de cette boutique (les autres restent au panier).
+   */
+  checkout: (adresse: string, ville: string, etiquette?: string, boutiqueKey?: string) => Promise<Order[]>
   fundOrder: (orderId: number) => Promise<void>
   confirmOtp: (orderId: number, code: string) => Promise<boolean>
   decaisserOrder: (orderId: number) => Promise<void>
@@ -356,11 +359,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // ----- orders -----
   const checkout = useCallback(
-    async (adresse: string, ville: string, etiquette?: string): Promise<Order[]> => {
+    async (adresse: string, ville: string, etiquette?: string, boutiqueKey?: string): Promise<Order[]> => {
       // Règle : une commande = une boutique. On scinde le panier par boutique.
       const groupes = new Map<string, CartItem[]>()
       for (const item of cart) {
         const cle = String(item.product.vendeur_id ?? item.product.vendeur)
+        if (boutiqueKey !== undefined && cle !== boutiqueKey) continue
         groupes.set(cle, [...(groupes.get(cle) ?? []), item])
       }
       const label = (etiquette ?? '').trim()

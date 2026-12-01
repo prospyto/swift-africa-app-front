@@ -1,14 +1,13 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { Truck, ShoppingCart, Settings, Bell, MessageCircle, X } from 'lucide-react'
+import { Truck, Settings, Bell, MessageCircle, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useApp } from '@/lib/store'
 import { apiFetch } from '@/lib/api'
 
 interface NavbarProps {
   onTab: (t: string) => void
-  onOpenCart: () => void
   onOpenSettings: () => void
   onOpenConversation: (commandeId: number, avecRole: string) => void
 }
@@ -21,8 +20,8 @@ interface ConvResume {
   dernier_auteur: string
 }
 
-export function Navbar({ onTab, onOpenCart, onOpenSettings, onOpenConversation }: NavbarProps) {
-  const { user, cartCount, mode, availableRoles, setMode } = useApp()
+export function Navbar({ onTab, onOpenSettings, onOpenConversation }: NavbarProps) {
+  const { user, mode, availableRoles, setMode } = useApp()
   const [notifOpen, setNotifOpen] = useState(false)
   const [nonLus, setNonLus] = useState(0)
   const [convs, setConvs] = useState<ConvResume[]>([])
@@ -168,22 +167,6 @@ export function Navbar({ onTab, onOpenCart, onOpenSettings, onOpenConversation }
               </div>
             )}
           </div>
-
-          {/* Panier — visible seulement pour acheteur */}
-          {activeRole === 'acheteur' && (
-            <button
-              onClick={onOpenCart}
-              className="glass relative flex size-10 items-center justify-center rounded-xl text-foreground transition hover:bg-secondary"
-              aria-label="Ouvrir le panier"
-            >
-              <ShoppingCart className="size-5" />
-              {cartCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
-                  {cartCount}
-                </span>
-              )}
-            </button>
-          )}
 
           {/* Avatar */}
           <div className="glass hidden items-center gap-2 rounded-xl px-3 py-1.5 sm:flex">

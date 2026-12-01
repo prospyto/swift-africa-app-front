@@ -1,7 +1,8 @@
 'use client'
 
-import { ClipboardList, Home, LayoutGrid, Store, Truck, User } from 'lucide-react'
+import { ClipboardList, Home, Search, ShoppingBag, Store, Truck, User } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useApp } from '@/lib/store'
 import type { Role } from '@/lib/types'
 
 interface Tab {
@@ -18,8 +19,8 @@ const ESPACE_ICON: Record<Role, LucideIcon> = {
 
 function iconFor(tabId: string, role: Role): LucideIcon {
   if (tabId === 'accueil') return Home
-  if (tabId === 'boutiques') return Store
-  if (tabId === 'catalogue') return LayoutGrid
+  if (tabId === 'recherche') return Search
+  if (tabId === 'panier') return ShoppingBag
   if (tabId === 'commandes') return ClipboardList
   return ESPACE_ICON[role]
 }
@@ -36,28 +37,42 @@ export function BottomNav({
   onTab: (id: string) => void
   role: Role
 }) {
+  const { cartCount } = useApp()
+
   return (
     <nav
       aria-label="Navigation principale"
       className="fixed inset-x-0 bottom-0 z-30 px-3 md:px-6"
       style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
-      <div className="glass-strong mx-auto flex max-w-xl gap-1 rounded-3xl p-1.5 shadow-lg">
+      <div className="glass-strong mx-auto flex max-w-xl rounded-3xl p-1.5 shadow-lg">
         {tabs.map((t) => {
           const active = tab === t.id
           const Icon = iconFor(t.id, role)
+          const badge = t.id === 'panier' ? cartCount : 0
           return (
             <button
               key={t.id}
+              type="button"
               onClick={() => onTab(t.id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl px-2 py-2 text-[11px] font-semibold transition sm:text-xs ${
-                active
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
+              aria-label={badge > 0 ? `${t.label}, ${badge} article${badge > 1 ? 's' : ''}` : t.label}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-1.5 text-[11px] font-semibold transition-colors ${
+                active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Icon className="size-5 shrink-0" />
+              <span
+                className={`relative flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                  active ? 'bg-accent' : ''
+                }`}
+              >
+                <Icon className="size-5 shrink-0" strokeWidth={active ? 2.3 : 1.9} />
+                {badge > 0 && (
+                  <span className="absolute -right-0.5 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-primary-foreground">
+                    {badge > 99 ? '99+' : badge}
+                  </span>
+                )}
+              </span>
               <span className="w-full truncate text-center">{t.label}</span>
             </button>
           )

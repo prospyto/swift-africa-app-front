@@ -59,12 +59,24 @@ export function BoutiquePage({ id, onBack }: { id: number | string; onBack: () =
         )}
 
         {state === 'ok' && boutique && (
-          <GlassCard className="flex items-start gap-4 p-5 md:p-6">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <Store className="size-6" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-balance text-2xl font-bold tracking-tight">{boutique.nom}</h1>
+          <div className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white">
+            {boutique.banniere_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={boutique.banniere_url} alt="" className="aspect-[16/6] max-h-48 w-full object-cover" />
+            ) : (
+              <div className="h-16 bg-accent" aria-hidden />
+            )}
+            <div className="flex items-start gap-4 p-4 md:p-5">
+              <div className="-mt-10 flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-accent text-primary shadow-sm">
+                {boutique.logo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={boutique.logo_url} alt={`Logo de ${boutique.nom}`} className="size-full object-cover" />
+                ) : (
+                  <Store className="size-7" />
+                )}
+              </div>
+              <div className="min-w-0">
+              <h1 className="text-balance text-xl font-bold tracking-tight md:text-2xl">{boutique.nom}</h1>
               {boutique.description && (
                 <p className="mt-1 text-sm text-muted-foreground">{boutique.description}</p>
               )}
@@ -110,21 +122,22 @@ export function BoutiquePage({ id, onBack }: { id: number | string; onBack: () =
                   </span>
                 )}
               </p>
+              </div>
             </div>
-          </GlassCard>
+          </div>
         )}
 
         {state === 'ok' && boutique && (boutique.allees?.length ?? 0) > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Allées de la boutique">
+          <div className="-mx-3 mt-4 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Allées de la boutique">
             {[{ id: null as number | null, nom: 'Toutes les allées' }, ...(boutique.allees ?? [])].map((a) => (
               <button
                 key={a.id ?? 'toutes'}
                 onClick={() => setAlleeId(a.id)}
                 aria-pressed={alleeId === a.id}
-                className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
                   alleeId === a.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'glass text-muted-foreground hover:text-foreground'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-black/10 bg-white text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {a.nom}
