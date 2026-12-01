@@ -321,7 +321,25 @@ function LienBoutique({ slug, nom }: { slug?: string; nom: string }) {
 /* ───────────── Compte (tous les rôles) ───────────── */
 
 function Compte() {
-  const { user } = useApp()
+  const { user, updateName } = useApp()
+  const [prenom, setPrenom] = useState(user?.prenom ?? '')
+  const [nomFamille, setNomFamille] = useState(user?.nom ?? '')
+  const [savingNom, setSavingNom] = useState(false)
+  const [messageNom, setMessageNom] = useState<{ ok: boolean; texte: string } | null>(null)
+
+  async function changerNom(e: React.FormEvent) {
+    e.preventDefault()
+    setMessageNom(null)
+    setSavingNom(true)
+    try {
+      await updateName(prenom.trim(), nomFamille.trim())
+      setMessageNom({ ok: true, texte: 'Nom enregistré.' })
+    } catch (err) {
+      setMessageNom({ ok: false, texte: erreurDe(err) })
+    } finally {
+      setSavingNom(false)
+    }
+  }
   const [aMotDePasse, setAMotDePasse] = useState(user?.a_mot_de_passe !== false)
   const [ancien, setAncien] = useState('')
   const [nouveau, setNouveau] = useState('')
@@ -359,6 +377,25 @@ function Compte() {
       <h2 className="mb-4 flex items-center gap-2 font-bold">
         <KeyRound className="size-5 text-primary" /> Compte
       </h2>
+
+      <form onSubmit={changerNom} className="mb-5 grid gap-3 sm:grid-cols-2">
+        <div>
+          <Etiquette id="c-prenom">Prénom</Etiquette>
+          <input id="c-prenom" value={prenom} onChange={(e) => setPrenom(e.target.value)} maxLength={60} required className={champ} />
+        </div>
+        <div>
+          <Etiquette id="c-nom">Nom</Etiquette>
+          <input id="c-nom" value={nomFamille} onChange={(e) => setNomFamille(e.target.value)} maxLength={60} required className={champ} />
+        </div>
+        <div className="flex items-center gap-3 sm:col-span-2">
+          <Button type="submit" disabled={savingNom || (prenom.trim() === user?.prenom && nomFamille.trim() === user?.nom)} className="h-10 rounded-xl">
+            Enregistrer le nom
+          </Button>
+          {messageNom && (
+            <p role="status" className={`text-sm ${messageNom.ok ? 'text-success' : 'text-destructive'}`}>{messageNom.texte}</p>
+          )}
+        </div>
+      </form>
 
       <div className="mb-4">
         <Etiquette id="c-email">Adresse e-mail</Etiquette>

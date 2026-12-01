@@ -35,6 +35,8 @@ export interface Product {
   stock?: number | null
   /** ajouté en lot, pas encore publié */
   brouillon?: boolean
+  note_moyenne?: number | null
+  nb_avis?: number
 }
 
 export interface Boutique {

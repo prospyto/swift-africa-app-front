@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { Check, MapPin, Plus, Store } from 'lucide-react'
+import { Check, MapPin, Plus, Star, Store } from 'lucide-react'
 import { formatXOF } from '@/lib/store'
 import type { Product } from '@/lib/types'
 
@@ -82,6 +82,13 @@ export function ProductCard({
             <MapPin className="size-3 shrink-0" />
             <span className="truncate">{product.ville}</span>
           </span>
+          {!!product.nb_avis && product.note_moyenne != null && (
+            <span className="flex items-center gap-1 text-foreground/80">
+              <Star className="size-3 shrink-0" fill="#f59e0b" stroke="#f59e0b" />
+              <span className="font-semibold tabular-nums">{product.note_moyenne.toFixed(1)}</span>
+              <span className="text-muted-foreground">({product.nb_avis})</span>
+            </span>
+          )}
         </div>
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-2">

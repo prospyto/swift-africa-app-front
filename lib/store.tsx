@@ -52,6 +52,8 @@ interface AppState {
   register: (payload: RegisterPayload) => Promise<void>
   loginWithGoogle: (credential: string, role?: Role) => Promise<GoogleLoginResult>
   logout: () => void
+  /** Change le prénom et/ou le nom du compte */
+  updateName: (prenom: string, nom: string) => Promise<void>
   addToCart: (product: Product) => void
   updateQty: (productId: number, qty: number) => void
   removeFromCart: (productId: number) => void
@@ -70,6 +72,17 @@ interface AppState {
 }
 
 const AppContext = createContext<AppState | null>(null)
+
+// L'API renvoie `vendeur` = identifiant et `vendeur_nom` = nom de la boutique.
+export type ProduitBrut = Omit<Product, 'vendeur' | 'vendeur_id'> & { vendeur: number | string | null; vendeur_nom?: string | null }
+
+export function normaliserProduit(p: ProduitBrut): Product {
+  return {
+    ...p,
+    vendeur: p.vendeur_nom ?? (typeof p.vendeur === 'string' ? p.vendeur : ''),
+    vendeur_id: typeof p.vendeur === 'number' ? p.vendeur : null,
+  }
+}
 
 // Convertit la réponse brute de /api/me/ en objet User du frontend
 interface BackendMe {
@@ -179,16 +192,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const loadProducts = useCallback(async () => {
     setProductsLoading(true)
     try {
-      // L'API renvoie `vendeur` = identifiant et `vendeur_nom` = nom de la boutique.
-      type Brut = Omit<Product, 'vendeur' | 'vendeur_id'> & { vendeur: number | string | null; vendeur_nom?: string | null }
-      const data = await apiFetch<Brut[]>('produits/', { auth: false })
-      setProducts(
-        data.map((p) => ({
-          ...p,
-          vendeur: p.vendeur_nom ?? (typeof p.vendeur === 'string' ? p.vendeur : ''),
-          vendeur_id: typeof p.vendeur === 'number' ? p.vendeur : null,
-        })),
-      )
+      const data = await apiFetch<ProduitBrut[]>('produits/', { auth: false })
+      setProducts(data.map(normaliserProduit))
     } catch {
       setProducts([])
     } finally {
@@ -311,6 +316,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [],
   )
+
+  const updateName = useCallback(async (prenom: string, nom: string) => {
+    const me = await apiFetch<BackendMe>('auth/me/', { method: 'PATCH', body: { prenom, nom } })
+    setUser(backendMeToUser(me))
+  }, [])
 
   const logout = useCallback(() => {
     clearSession()
@@ -458,7 +468,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value: AppState = {
     user, ready, offline, waking, mode, availableRoles, setMode,
     products, productsLoading, refreshProducts: loadProducts, cart, orders, refreshOrders: loadOrders,
-    login, register, loginWithGoogle, logout,
+    login, register, loginWithGoogle, logout, updateName,
     addToCart, updateQty, removeFromCart, clearCart,
     cartTotal, cartCount,
     checkout, fundOrder, confirmOtp, decaisserOrder, rateOrder,

@@ -5,7 +5,8 @@ import { MapPin, PackageSearch, Search, SlidersHorizontal, X } from 'lucide-reac
 import { Skeleton } from '@/components/glass'
 import { ProductCard } from '@/components/product-card'
 import { ProductModal } from '@/components/product-modal'
-import { useApp } from '@/lib/store'
+import { apiFetch } from '@/lib/api'
+import { normaliserProduit, useApp, type ProduitBrut } from '@/lib/store'
 import type { Product } from '@/lib/types'
 
 /**
@@ -109,6 +110,67 @@ export function Catalog({
     return liste
   }, [portee, cat, ville, prixMin, prixMax, tri, query])
 
+  // Écran de recherche encore vierge : on propose des pistes plutôt que de lister tout le catalogue.
+  const rechercheVide = mode === 'recherche' && !query.trim() && cat === 'Tous' && !ville && !prixMin && !prixMax
+
+  // ----- Recherche côté serveur (écran de recherche) -----
+  // Le serveur filtre, trie et envoie les produits par pages : le navigateur ne charge pas tout le catalogue.
+  // Si le serveur ne répond pas au nouveau format (ancienne version, panne), on garde le filtrage local ci-dessus.
+  const serveurActif = mode === 'recherche' && !rechercheVide
+  const [serveur, setServeur] = useState<{ items: Product[]; count: number; page: number; totalPages: number } | null>(null)
+  const [serveurCharge, setServeurCharge] = useState(false)
+  const requete = useRef(0)
+
+  function parametres(page: number) {
+    const sp = new URLSearchParams()
+    if (query.trim()) sp.set('q', query.trim())
+    if (cat !== 'Tous') sp.set('categorie', cat)
+    if (ville) sp.set('ville', ville)
+    if (prixMin) sp.set('prix_min', prixMin)
+    if (prixMax) sp.set('prix_max', prixMax)
+    sp.set('tri', tri)
+    sp.set('page', String(page))
+    sp.set('page_size', String(PAR_PAGE))
+    return sp.toString()
+  }
+
+  async function chargerPage(page: number, ajouter: boolean) {
+    const id = ++requete.current
+    setServeurCharge(true)
+    try {
+      const data = await apiFetch<unknown>(`produits/?${parametres(page)}`, { auth: false })
+      if (id !== requete.current) return
+      const d = data as { results?: ProduitBrut[]; count?: number; page?: number; total_pages?: number }
+      if (!d || Array.isArray(data) || !Array.isArray(d.results)) {
+        setServeur(null) // ancien format : filtrage local
+        return
+      }
+      const items = d.results.map(normaliserProduit)
+      setServeur((cur) => ({
+        items: ajouter && cur ? [...cur.items, ...items] : items,
+        count: d.count ?? items.length,
+        page: d.page ?? page,
+        totalPages: d.total_pages ?? 1,
+      }))
+    } catch {
+      if (id === requete.current) setServeur(null)
+    } finally {
+      if (id === requete.current) setServeurCharge(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!serveurActif) {
+      requete.current++
+      setServeur(null)
+      setServeurCharge(false)
+      return
+    }
+    const t = setTimeout(() => chargerPage(1, false), 300)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serveurActif, query, cat, ville, prixMin, prixMax, tri])
+
   // Toute modification de la sélection repart de la première page.
   useEffect(() => {
     setVisibles(PAR_PAGE)
@@ -132,10 +194,12 @@ export function Catalog({
     setTimeout(() => setAdded((cur) => (cur === p.id ? null : cur)), 1200)
   }
 
+  const affiches = serveur ? serveur.items : resultats.slice(0, visibles)
+  const total = serveur ? serveur.count : resultats.length
+  const reste = serveur ? total - serveur.items.length : resultats.length - visibles
+
   const ouvrirBoutique = boutiqueId == null ? onOpenBoutique : undefined
   const afficherChamp = mode !== 'accueil' || !onOpenSearch
-  // Écran de recherche encore vierge : on propose des pistes plutôt que de lister tout le catalogue.
-  const rechercheVide = mode === 'recherche' && !query.trim() && cat === 'Tous' && !ville && !prixMin && !prixMax
 
   return (
     <section className="mx-auto max-w-7xl px-3 pb-6 pt-4 md:px-6">
@@ -274,7 +338,7 @@ export function Catalog({
       {!productsLoading && portee.length > 0 && !rechercheVide && (
         <div className="mb-3 mt-4 flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground" aria-live="polite">
-            {resultats.length} produit{resultats.length > 1 ? 's' : ''}
+            {total} produit{total > 1 ? 's' : ''}
           </p>
           {filtresActifs && (
             <button type="button" onClick={reinitialiser} className="flex items-center gap-1 text-sm font-medium text-primary">
@@ -324,7 +388,7 @@ export function Catalog({
             </div>
           )}
         </div>
-      ) : resultats.length === 0 ? (
+      ) : total === 0 && !serveurCharge ? (
         <div className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-black/15 bg-white/60 px-6 py-14 text-center">
           <PackageSearch className="size-9 text-muted-foreground/60" />
           <div>
@@ -350,7 +414,7 @@ export function Catalog({
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {resultats.slice(0, visibles).map((p) => (
+            {affiches.map((p) => (
               <ProductCard
                 key={p.id}
                 product={p}
@@ -361,14 +425,15 @@ export function Catalog({
               />
             ))}
           </div>
-          {resultats.length > visibles && (
+          {reste > 0 && (
             <div className="mt-6 flex justify-center">
               <button
                 type="button"
-                onClick={() => setVisibles((n) => n + PAR_PAGE)}
-                className="rounded-xl border border-black/10 bg-white px-6 py-2.5 text-sm font-semibold transition hover:border-black/25"
+                disabled={serveurCharge}
+                onClick={() => (serveur ? chargerPage(serveur.page + 1, true) : setVisibles((n) => n + PAR_PAGE))}
+                className="rounded-xl border border-black/10 bg-white px-6 py-2.5 text-sm font-semibold transition hover:border-black/25 disabled:opacity-50"
               >
-                Afficher plus ({resultats.length - visibles})
+                Afficher plus ({reste})
               </button>
             </div>
           )}

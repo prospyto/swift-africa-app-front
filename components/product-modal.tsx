@@ -5,6 +5,8 @@ import { X, ShoppingBag, MapPin, ChevronLeft, ChevronRight, Check, Store } from 
 import Image from 'next/image'
 import { formatXOF, useApp } from '@/lib/store'
 import type { Product } from '@/lib/types'
+import { ProductReviews } from '@/components/product-reviews'
+import { DeliveryEstimate } from '@/components/delivery-estimate'
 
 interface ProductModalProps {
   product: Product | null
@@ -15,7 +17,7 @@ interface ProductModalProps {
 }
 
 export function ProductModal({ product, onClose, onAddCart, onOpenBoutique }: ProductModalProps) {
-  const { cart } = useApp()
+  const { cart, user } = useApp()
   const inCart = product ? cart.some((i) => i.product.id === product.id) : false
   const [currentImg, setCurrentImg] = useState(0)
   const [added, setAdded] = useState(false)
@@ -160,6 +162,9 @@ export function ProductModal({ product, onClose, onAddCart, onOpenBoutique }: Pr
                 </p>
               </div>
             </div>
+
+            <DeliveryEstimate productId={product.id} />
+            <ProductReviews productId={product.id} connecte={!!user} />
           </div>
         </div>
 
