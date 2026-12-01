@@ -1,11 +1,14 @@
 'use client'
 
 import Image from 'next/image'
-import { Check, MapPin, Plus, Star, Store } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import { formatXOF } from '@/lib/store'
 import type { Product } from '@/lib/types'
 
-/** Carte produit de la marketplace : image, nom, prix, boutique et ville. */
+/**
+ * Carte produit : l'image d'abord, puis le prix, le nom et une seule ligne secondaire.
+ * Sans cadre, pour que la grille respire ; la ville et la note sont dans la fiche produit.
+ */
 export function ProductCard({
   product,
   added,
@@ -25,99 +28,79 @@ export function ProductCard({
   const epuise = product.stock === 0
   const prix = enSolde ? (product.prix_solde as number) : product.prix
 
-  return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-black/[0.06] bg-white shadow-[0_1px_2px_rgba(17,24,39,0.04)] transition-shadow hover:shadow-[0_8px_24px_-12px_rgba(17,24,39,0.25)]">
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`Voir ${product.nom}`}
-        className="relative block aspect-square w-full overflow-hidden bg-muted text-left"
-      >
-        <Image
-          src={product.image_url || product.image || '/placeholder.svg'}
-          alt={product.nom}
-          fill
-          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-          className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-        />
-        {epuise && (
-          <span className="absolute left-2 top-2 rounded-full bg-foreground/85 px-2.5 py-1 text-[11px] font-semibold text-background">
-            Épuisé
-          </span>
-        )}
-        {!epuise && enSolde && (
-          <span className="absolute left-2 top-2 rounded-full bg-success px-2.5 py-1 text-[11px] font-semibold text-success-foreground">
-            Solde
-          </span>
-        )}
-        {!epuise && product.stock === 1 && (
-          <span className="absolute right-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-foreground shadow-sm">
-            Pièce unique
-          </span>
-        )}
-      </button>
+  // Un seul badge, le plus important.
+  const badge = epuise ? 'Épuisé' : enSolde ? 'Solde' : product.stock === 1 ? 'Pièce unique' : null
+  const badgeStyle = epuise
+    ? 'bg-foreground/85 text-background'
+    : enSolde
+      ? 'bg-success text-success-foreground'
+      : 'bg-white/95 text-foreground shadow-sm'
 
-      <div className="flex flex-1 flex-col gap-1 p-3">
-        <button type="button" onClick={onOpen} className="text-left">
-          <h3 className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground">{product.nom}</h3>
+  // Dans une boutique, le nom de la boutique est évident : on montre la ville à la place.
+  const ligne = onOpenBoutique && product.vendeur_id != null ? product.vendeur : product.ville
+
+  return (
+    <article className="group flex flex-col">
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Voir ${product.nom}`}
+          className="absolute inset-0 block"
+        >
+          <Image
+            src={product.image_url || product.image || '/placeholder.svg'}
+            alt={product.nom}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+            className={`object-cover transition-transform duration-500 group-hover:scale-[1.03] ${epuise ? 'opacity-60' : ''}`}
+          />
         </button>
 
-        <div className="mt-0.5 flex min-w-0 flex-col gap-0.5 text-xs text-muted-foreground">
-          {onOpenBoutique && product.vendeur_id != null ? (
-            <button
-              type="button"
-              onClick={() => onOpenBoutique(product.vendeur_id as number)}
-              className="flex min-w-0 items-center gap-1 text-left transition-colors hover:text-primary"
-            >
-              <Store className="size-3 shrink-0" />
-              <span className="truncate">{product.vendeur}</span>
-            </button>
-          ) : (
-            <span className="flex min-w-0 items-center gap-1">
-              <Store className="size-3 shrink-0" />
-              <span className="truncate">{product.vendeur}</span>
-            </span>
-          )}
-          <span className="flex min-w-0 items-center gap-1">
-            <MapPin className="size-3 shrink-0" />
-            <span className="truncate">{product.ville}</span>
+        {badge && (
+          <span className={`pointer-events-none absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-semibold ${badgeStyle}`}>
+            {badge}
           </span>
-          {!!product.nb_avis && product.note_moyenne != null && (
-            <span className="flex items-center gap-1 text-foreground/80">
-              <Star className="size-3 shrink-0" fill="#f59e0b" stroke="#f59e0b" />
-              <span className="font-semibold tabular-nums">{product.note_moyenne.toFixed(1)}</span>
-              <span className="text-muted-foreground">({product.nb_avis})</span>
-            </span>
-          )}
-        </div>
+        )}
 
-        <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-          <div className="min-w-0">
-            <p className={`text-[15px] font-bold leading-tight tabular-nums ${enSolde ? 'text-success' : 'text-foreground'}`}>
-              {formatXOF(prix)}
-            </p>
-            {enSolde && (
-              <p className="text-[11px] leading-tight text-muted-foreground line-through tabular-nums">
-                {formatXOF(product.prix)}
-              </p>
-            )}
-          </div>
+        {!epuise && (
           <button
             type="button"
-            disabled={epuise}
             onClick={onAdd}
-            aria-label={epuise ? 'Produit épuisé' : added ? 'Ajouté au panier' : `Ajouter ${product.nom} au panier`}
-            className={`flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
-              epuise
-                ? 'cursor-not-allowed bg-muted text-muted-foreground'
-                : added
-                  ? 'bg-success text-success-foreground'
-                  : 'bg-primary text-primary-foreground hover:bg-primary/90'
+            aria-label={added ? 'Ajouté au panier' : `Ajouter ${product.nom} au panier`}
+            className={`absolute bottom-2 right-2 flex size-9 items-center justify-center rounded-full shadow-md transition-colors ${
+              added ? 'bg-success text-success-foreground' : 'bg-white text-foreground hover:bg-primary hover:text-primary-foreground'
             }`}
           >
             {added ? <Check className="size-4" /> : <Plus className="size-4" />}
           </button>
+        )}
+      </div>
+
+      <div className="px-0.5 pt-2.5">
+        <div className="flex items-baseline gap-1.5">
+          <p className={`text-[15px] font-bold leading-tight tabular-nums ${enSolde ? 'text-success' : 'text-foreground'}`}>
+            {formatXOF(prix)}
+          </p>
+          {enSolde && (
+            <p className="text-xs leading-tight text-muted-foreground line-through tabular-nums">{formatXOF(product.prix)}</p>
+          )}
         </div>
+        <button type="button" onClick={onOpen} className="mt-0.5 block w-full text-left">
+          <h3 className="line-clamp-2 text-[13px] leading-snug text-foreground/90">{product.nom}</h3>
+        </button>
+        {ligne &&
+          (onOpenBoutique && product.vendeur_id != null ? (
+            <button
+              type="button"
+              onClick={() => onOpenBoutique(product.vendeur_id as number)}
+              className="mt-0.5 block max-w-full truncate text-left text-xs text-muted-foreground transition-colors hover:text-primary"
+            >
+              {ligne}
+            </button>
+          ) : (
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{ligne}</p>
+          ))}
       </div>
     </article>
   )

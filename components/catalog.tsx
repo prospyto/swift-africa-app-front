@@ -349,15 +349,12 @@ export function Catalog({
       )}
 
       {productsLoading ? (
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white">
-              <Skeleton className="aspect-square w-full rounded-none" />
-              <div className="p-3">
-                <Skeleton className="h-4 w-4/5" />
-                <Skeleton className="mt-2 h-3 w-1/2" />
-                <Skeleton className="mt-4 h-5 w-2/5" />
-              </div>
+            <div key={i}>
+              <Skeleton className="aspect-[4/5] w-full rounded-2xl" />
+              <Skeleton className="mt-3 h-4 w-2/5" />
+              <Skeleton className="mt-2 h-3 w-4/5" />
             </div>
           ))}
         </div>
@@ -413,7 +410,7 @@ export function Catalog({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5">
             {affiches.map((p) => (
               <ProductCard
                 key={p.id}
