@@ -12,6 +12,7 @@ import { Parametres } from '@/components/parametres'
 import { BoutiquePage } from '@/components/boutique-page'
 import { Orders } from '@/components/orders'
 import { Espace } from '@/components/espace'
+import { MessagesPage } from '@/components/messages-page'
 import { CartDrawer } from '@/components/cart-drawer'
 import { CartPage } from '@/components/cart-page'
 import { Spinner } from '@/components/glass'
@@ -21,14 +22,15 @@ import { ToastProvider } from '@/components/toast'
 const TABS_BY_ROLE = {
   acheteur: [
     { id: 'accueil', label: 'Accueil' },
-    { id: 'recherche', label: 'Recherche' },
     { id: 'panier', label: 'Panier' },
     { id: 'commandes', label: 'Commandes' },
+    { id: 'messages', label: 'Messages' },
     { id: 'espace', label: 'Profil' },
   ],
   vendeur: [
     { id: 'accueil', label: 'Accueil' },
-    { id: 'commandes', label: 'Commandes reçues' },
+    { id: 'commandes', label: 'Commandes' },
+    { id: 'messages', label: 'Messages' },
     { id: 'espace', label: 'Mes produits' },
   ],
   livreur: [
@@ -67,7 +69,9 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
   const [tab, setTab] = useState(defaultTab)
 
   // Quand le rôle change, revenir au premier onglet
-  const currentTab = tabs.some((t) => t.id === tab) ? tab : tabs[0].id
+  // L'écran de recherche s'ouvre depuis la barre de l'accueil : il n'a pas d'onglet à lui.
+  const currentTab =
+    tabs.some((t) => t.id === tab) || (tab === 'recherche' && activeRole === 'acheteur') ? tab : tabs[0].id
 
   // Lien venant de la page de vente : /app?auth=login ou /app?auth=register ouvre directement l'écran voulu.
   useEffect(() => {
@@ -156,8 +160,9 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
           onConversationOpened={() => setOpenConversationFor(null)}
         />
       )}
+      {libre && currentTab === 'messages' && <MessagesPage />}
       {libre && currentTab === 'espace' && <Espace />}
-      <BottomNav tabs={tabs} tab={currentTab} onTab={surTab} role={activeRole} />
+      <BottomNav tabs={tabs} tab={currentTab === 'recherche' ? 'accueil' : currentTab} onTab={surTab} role={activeRole} />
     </div>
   )
 }

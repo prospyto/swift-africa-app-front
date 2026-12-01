@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AlertCircle, Banknote, ClipboardList, ImageIcon, PackageX, Truck } from 'lucide-react'
+import { AlertCircle, Banknote, ClipboardList, ImageIcon, MessageCircle, Truck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { GlassCard } from '@/components/glass'
 import { apiFetch } from '@/lib/api'
 import { useApp, formatXOF } from '@/lib/store'
+import { useMessagesNonLus } from '@/lib/use-messages-non-lus'
 import type { Product } from '@/lib/types'
 
 function Tuile({
@@ -30,6 +31,7 @@ function Tuile({
 /** Accueil du vendeur : ce qui demande son attention aujourd'hui. */
 export function VendeurAccueil({ onTab }: { onTab: (id: string) => void }) {
   const { orders, user } = useApp()
+  const nonLus = useMessagesNonLus(true)
   const [produits, setProduits] = useState<Product[] | null>(null)
 
   useEffect(() => {
@@ -67,7 +69,7 @@ export function VendeurAccueil({ onTab }: { onTab: (id: string) => void }) {
         <Tuile icon={ClipboardList} valeur={String(aPayer)} libelle="en attente de paiement" onClick={() => onTab('commandes')} />
         <Tuile icon={Truck} valeur={String(enCours)} libelle="commandes en cours" onClick={() => onTab('commandes')} />
         <Tuile icon={Banknote} valeur={formatXOF(encaisse)} libelle="déjà encaissé (après 3 %)" onClick={() => onTab('espace')} />
-        <Tuile icon={PackageX} valeur={String(epuises)} libelle="produits épuisés" alerte={epuises > 0} onClick={() => onTab('espace')} />
+        <Tuile icon={MessageCircle} valeur={String(nonLus)} libelle="messages non lus" alerte={nonLus > 0} onClick={() => onTab('messages')} />
       </div>
 
       {alertes.length > 0 && (
@@ -83,20 +85,12 @@ export function VendeurAccueil({ onTab }: { onTab: (id: string) => void }) {
         </GlassCard>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          onClick={() => onTab('espace')}
-          className="flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-sm"
-        >
-          <ImageIcon className="size-4" /> Ajouter des produits
-        </button>
-        <button
-          onClick={() => onTab('commandes')}
-          className="glass flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold"
-        >
-          <ClipboardList className="size-4" /> Commandes reçues
-        </button>
-      </div>
+      <button
+        onClick={() => onTab('espace')}
+        className="flex items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-sm"
+      >
+        <ImageIcon className="size-4" /> Ajouter des produits
+      </button>
     </section>
   )
 }

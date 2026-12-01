@@ -1,8 +1,9 @@
 'use client'
 
-import { ClipboardList, Home, Search, ShoppingBag, Store, Truck, User } from 'lucide-react'
+import { ClipboardList, Home, MessageCircle, Search, ShoppingBag, Store, Truck, User } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useApp } from '@/lib/store'
+import { useMessagesNonLus } from '@/lib/use-messages-non-lus'
 import type { Role } from '@/lib/types'
 
 interface Tab {
@@ -22,6 +23,7 @@ function iconFor(tabId: string, role: Role): LucideIcon {
   if (tabId === 'recherche') return Search
   if (tabId === 'panier') return ShoppingBag
   if (tabId === 'commandes') return ClipboardList
+  if (tabId === 'messages') return MessageCircle
   return ESPACE_ICON[role]
 }
 
@@ -37,7 +39,8 @@ export function BottomNav({
   onTab: (id: string) => void
   role: Role
 }) {
-  const { cartCount } = useApp()
+  const { cartCount, user } = useApp()
+  const nonLus = useMessagesNonLus(!!user && tabs.some((t) => t.id === 'messages'))
 
   return (
     <nav
@@ -49,14 +52,14 @@ export function BottomNav({
         {tabs.map((t) => {
           const active = tab === t.id
           const Icon = iconFor(t.id, role)
-          const badge = t.id === 'panier' ? cartCount : 0
+          const badge = t.id === 'panier' ? cartCount : t.id === 'messages' ? nonLus : 0
           return (
             <button
               key={t.id}
               type="button"
               onClick={() => onTab(t.id)}
               aria-current={active ? 'page' : undefined}
-              aria-label={badge > 0 ? `${t.label}, ${badge} article${badge > 1 ? 's' : ''}` : t.label}
+              aria-label={badge > 0 ? `${t.label}, ${badge} ${t.id === 'messages' ? 'non lu' : 'article'}${badge > 1 ? 's' : ''}` : t.label}
               className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-1.5 text-[11px] font-semibold transition-colors ${
                 active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
               }`}

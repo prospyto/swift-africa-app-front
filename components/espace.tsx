@@ -1,6 +1,5 @@
 'use client'
 
-import { QuestionsInbox } from '@/components/questions'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Wallet,
@@ -110,7 +109,6 @@ function BuyerSpace() {
         <Stat icon={Star} label="Score acheteur" value={formatScore(user?.scores?.acheteur)} />
       </div>
       <WalletCard />
-      <div className="lg:col-span-2"><QuestionsInbox titre="Mes questions aux vendeurs" /></div>
     </div>
   )
 }
@@ -195,8 +193,6 @@ function SellerSpace() {
         <Stat icon={Star} label="Score vendeur" value={formatScore(user?.scores?.vendeur)} accent="success" />
       </div>
 
-      <QuestionsInbox />
-
       <ShopManager
         nbAComplete={publies.filter((p) => !p.description?.trim() || !p.allee).length}
         onChanged={() => { loadMyProducts(); refreshProducts() }}
@@ -252,15 +248,16 @@ function SellerSpace() {
         </GlassCard>
       )}
 
-      {/* Boutons ajouter */}
-      <div className="flex flex-wrap justify-end gap-2">
+      {/* Ajouter : un bouton principal, les photos en lot en bouton-icône */}
+      <div className="flex justify-end gap-2">
         <Button
           variant="outline"
           onClick={() => ouvrirLot(null)}
-          className="flex items-center gap-2 rounded-2xl px-5 py-2.5 font-semibold"
+          aria-label="Ajouter plusieurs produits à partir de photos"
+          title="Ajouter plusieurs photos"
+          className="size-10 rounded-2xl p-0"
         >
-          <ImagePlus className="size-4" />
-          Ajouter plusieurs photos
+          <ImagePlus className="size-[18px]" />
         </Button>
         <Button
           onClick={() => { setEditProduct(null); setAlleeDefaut(null); setView('add') }}
@@ -282,14 +279,8 @@ function SellerSpace() {
           <div className="py-10 text-center">
             <Package className="mx-auto mb-3 size-10 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
-              Vous n'avez pas encore de produits en ligne.
+              Vous n'avez pas encore de produits en ligne. Utilisez « Ajouter un produit » ci-dessus.
             </p>
-            <Button
-              onClick={() => { setEditProduct(null); setView('add') }}
-              className="glass-cta mt-4 rounded-2xl bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              Publier mon premier produit
-            </Button>
           </div>
         ) : (
           <ul className="divide-y divide-border/60">

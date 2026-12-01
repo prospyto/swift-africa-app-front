@@ -75,31 +75,10 @@ export function BoutiquePage({ id, onBack }: { id: number | string; onBack: () =
                   <Store className="size-7" />
                 )}
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
               <h1 className="text-balance text-xl font-bold tracking-tight md:text-2xl">{boutique.nom}</h1>
               {boutique.description && (
                 <p className="mt-1 text-sm text-muted-foreground">{boutique.description}</p>
-              )}
-              {boutique.slug && (
-                <button
-                  onClick={async () => {
-                    const lien = `${window.location.origin}/boutique/${boutique.slug}`
-                    try {
-                      if (navigator.share) await navigator.share({ title: boutique.nom, url: lien })
-                      else {
-                        await navigator.clipboard.writeText(lien)
-                        setCopie(true)
-                        setTimeout(() => setCopie(false), 2000)
-                      }
-                    } catch {
-                      /* partage annulé */
-                    }
-                  }}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-primary hover:bg-primary/10"
-                >
-                  {copie ? <Check className="size-3.5" /> : <Share2 className="size-3.5" />}
-                  {copie ? 'Lien copié' : 'Partager cette boutique'}
-                </button>
               )}
               <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span>
@@ -123,6 +102,29 @@ export function BoutiquePage({ id, onBack }: { id: number | string; onBack: () =
                 )}
               </p>
               </div>
+              {boutique.slug && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const lien = `${window.location.origin}/boutique/${boutique.slug}`
+                    try {
+                      if (navigator.share) await navigator.share({ title: boutique.nom, url: lien })
+                      else {
+                        await navigator.clipboard.writeText(lien)
+                        setCopie(true)
+                        setTimeout(() => setCopie(false), 2000)
+                      }
+                    } catch {
+                      /* partage annulé */
+                    }
+                  }}
+                  aria-label={copie ? 'Lien copié' : 'Partager cette boutique'}
+                  title={copie ? 'Lien copié' : 'Partager'}
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full border border-black/10 text-foreground transition hover:bg-accent hover:text-primary"
+                >
+                  {copie ? <Check className="size-[18px] text-success" /> : <Share2 className="size-[18px]" />}
+                </button>
+              )}
             </div>
           </div>
         )}
