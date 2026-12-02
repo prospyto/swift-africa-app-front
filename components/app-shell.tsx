@@ -14,6 +14,7 @@ import { Orders } from '@/components/orders'
 import { Espace } from '@/components/espace'
 import { MessagesPage } from '@/components/messages-page'
 import { CourierHome } from '@/components/courier-home'
+import { BandeauInstallation } from '@/components/pwa'
 import { CartDrawer } from '@/components/cart-drawer'
 import { CartPage } from '@/components/cart-page'
 import { Spinner } from '@/components/glass'
@@ -171,6 +172,7 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
       )}
       {libre && currentTab === 'messages' && <MessagesPage />}
       {libre && currentTab === 'espace' && <Espace />}
+      <BandeauInstallation />
       <BottomNav tabs={tabs} tab={currentTab === 'recherche' ? 'accueil' : currentTab} onTab={surTab} role={activeRole} />
     </div>
   )

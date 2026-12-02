@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Plus_Jakarta_Sans, Geist_Mono } from 'next/font/google'
 import './globals.css'
+import { EnregistrerServiceWorker } from '@/components/pwa'
 
 const jakarta = Plus_Jakarta_Sans({
   variable: '--font-jakarta',
@@ -19,8 +20,9 @@ export const metadata: Metadata = {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' },
     ],
-    apple: '/favicon.svg',
+    apple: '/apple-icon.png',
   },
+  appleWebApp: { capable: true, title: 'Swift Africa', statusBarStyle: 'default' },
   openGraph: {
     title: 'Swift Africa',
     description: 'Commerce sécurisé pour l\'Afrique de l\'Ouest',
@@ -42,6 +44,7 @@ export default function RootLayout({
     <html lang="fr" className={`${jakarta.variable} ${geistMono.variable}`}>
       <body className="font-sans antialiased">
         {children}
+        <EnregistrerServiceWorker />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

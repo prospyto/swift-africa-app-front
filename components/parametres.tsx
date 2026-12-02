@@ -1,5 +1,6 @@
 'use client'
 
+import { CarteInstallation } from '@/components/pwa'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, Copy, ExternalLink, ImagePlus, KeyRound, Link2, LogOut, MessageCircle, Store, Trash2, Wallet } from 'lucide-react'
 import { GlassCard, Spinner } from '@/components/glass'
@@ -39,6 +40,7 @@ export function Parametres({ onBack }: { onBack: () => void }) {
 
       {estVendeur && <BoutiqueEtPaiement />}
       <Compte />
+      <CarteInstallation />
 
       <Button
         variant="outline"
