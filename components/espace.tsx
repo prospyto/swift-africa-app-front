@@ -25,7 +25,6 @@ import { apiFetch } from '@/lib/api'
 import { ProductForm } from '@/components/product-form'
 import { ShopManager } from '@/components/shop-manager'
 import { BulkUpload } from '@/components/bulk-upload'
-import { GPSTracker } from '@/components/gps-tracker'
 import { WalletCard } from '@/components/wallet-card'
 import { RatingStars } from '@/components/rating-stars'
 import type { Product, Allee } from '@/lib/types'
@@ -423,50 +422,16 @@ function MissionCard({ mission }: { mission: import('@/lib/types').Order }) {
 }
 
 // ─── LIVREUR ─────────────────────────────────────────────────
-interface MissionDisponible {
-  id: number
-  ville_depart_nom: string | null
-  ville_arrivee_nom: string | null
-  adresse_precise: string
-  prix_livraison: string
-}
-
 function CourierSpace() {
   const { orders, refreshOrders, user } = useApp()
-  const [disponibles, setDisponibles] = useState<MissionDisponible[]>([])
-  const [loadingDispo, setLoadingDispo] = useState(true)
-  const [accepting, setAccepting] = useState<number | null>(null)
 
-  const loadDisponibles = useCallback(async () => {
-    setLoadingDispo(true)
-    try {
-      const data = await apiFetch<MissionDisponible[]>('missions/disponibles/')
-      setDisponibles(data)
-    } catch {
-      setDisponibles([])
-    } finally {
-      setLoadingDispo(false)
-    }
-  }, [])
-
+  // Une mission acceptée depuis la carte apparaît ici : on rafraîchit les commandes régulièrement.
   useEffect(() => {
-    loadDisponibles()
-    const interval = setInterval(loadDisponibles, 20_000)
+    refreshOrders()
+    const interval = setInterval(refreshOrders, 20_000)
     return () => clearInterval(interval)
-  }, [loadDisponibles])
-
-  async function handleAccepter(missionId: number) {
-    setAccepting(missionId)
-    try {
-      await apiFetch(`missions/${missionId}/accepter/`, { method: 'POST' })
-      await loadDisponibles()
-      await refreshOrders()
-    } catch {
-      window.alert("Impossible d'accepter cette mission (peut-être déjà prise).")
-    } finally {
-      setAccepting(null)
-    }
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const missions = orders.filter(
     (o) => o.statut === 'finance' || o.statut === 'en_livraison',
@@ -484,46 +449,10 @@ function CourierSpace() {
       </div>
 
       <GlassCard strong className="p-5 md:p-6">
-        <h2 className="mb-4 font-bold">Missions disponibles</h2>
-        {loadingDispo ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">Chargement…</p>
-        ) : disponibles.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            Aucune mission disponible pour le moment.
-          </p>
-        ) : (
-          <ul className="grid gap-3">
-            {disponibles.map((m) => (
-              <li
-                key={m.id}
-                className="glass flex items-center justify-between gap-3 rounded-2xl p-4"
-              >
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    {m.ville_depart_nom || '?'}
-                    <ArrowRight className="size-4 text-primary" />
-                    {m.ville_arrivee_nom || '?'}
-                  </div>
-                  <p className="text-xs text-muted-foreground">{m.adresse_precise}</p>
-                </div>
-                <Button
-                  onClick={() => handleAccepter(m.id)}
-                  disabled={accepting === m.id}
-                  className="glass-cta rounded-xl bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90"
-                >
-                  {accepting === m.id ? '…' : `Accepter (${formatXOF(Number(m.prix_livraison))})`}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </GlassCard>
-
-      <GlassCard strong className="p-5 md:p-6">
         <h2 className="mb-4 font-bold">Mes missions</h2>
         {missions.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            Aucune mission en cours. Les commandes financées apparaîtront ici.
+            Aucune mission en cours. Acceptez-en une depuis l'onglet Carte.
           </p>
         ) : (
           <ul className="grid gap-4">
@@ -533,25 +462,6 @@ function CourierSpace() {
           </ul>
         )}
       </GlassCard>
-
-      {/* GPS — visible dès qu'une mission est en cours */}
-      {(() => {
-        const missionActive = missions.find((m) => m.mission_id && m.statut === 'en_livraison')
-          ?? missions.find((m) => m.mission_id)
-        if (!missionActive?.mission_id) return null
-        return (
-          <GlassCard strong className="p-5 md:p-6">
-            <h2 className="mb-4 flex items-center gap-2 font-bold">
-              <MapPin className="size-5 text-primary" />
-              GPS — Mission en cours
-            </h2>
-            <div className="mb-3 rounded-xl bg-secondary px-3 py-2 text-xs text-muted-foreground">
-              {missionActive.ville_depart} → {missionActive.ville_arrivee}
-            </div>
-            <GPSTracker missionId={missionActive.mission_id} />
-          </GlassCard>
-        )
-      })()}
     </div>
   )
 }

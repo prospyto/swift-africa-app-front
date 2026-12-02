@@ -13,6 +13,7 @@ import { BoutiquePage } from '@/components/boutique-page'
 import { Orders } from '@/components/orders'
 import { Espace } from '@/components/espace'
 import { MessagesPage } from '@/components/messages-page'
+import { CourierHome } from '@/components/courier-home'
 import { CartDrawer } from '@/components/cart-drawer'
 import { CartPage } from '@/components/cart-page'
 import { Spinner } from '@/components/glass'
@@ -34,7 +35,9 @@ const TABS_BY_ROLE = {
     { id: 'espace', label: 'Mes produits' },
   ],
   livreur: [
-    { id: 'espace', label: 'Mes missions' },
+    { id: 'accueil', label: 'Carte' },
+    { id: 'espace', label: 'Missions' },
+    { id: 'messages', label: 'Messages' },
     { id: 'commandes', label: 'Historique' },
   ],
 }
@@ -142,8 +145,14 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
         <BoutiquePage id={boutiqueId} onBack={() => setBoutiqueId(null)} />
       )}
 
-      {libre && currentTab === 'accueil' && !acheteur && <VendeurAccueil onTab={setTab} />}
-      {libre && currentTab === 'accueil' && acheteur && (
+      {activeRole === 'livreur' && (
+        // Toujours montée : la position continue d'être envoyée quand on change d'onglet.
+        <div className={libre && currentTab === 'accueil' ? '' : 'hidden'}>
+          <CourierHome onTab={surTab} />
+        </div>
+      )}
+      {libre && currentTab === 'accueil' && activeRole === 'vendeur' && <VendeurAccueil onTab={setTab} />}
+      {libre && currentTab === 'accueil' && activeRole === 'acheteur' && (
         <Catalog variant="accueil" onOpenBoutique={setBoutiqueId} onOpenSearch={() => setTab('recherche')} />
       )}
       {libre && currentTab === 'recherche' && <Catalog variant="recherche" onOpenBoutique={setBoutiqueId} />}

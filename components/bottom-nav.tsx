@@ -1,6 +1,6 @@
 'use client'
 
-import { ClipboardList, Home, MessageCircle, Search, ShoppingBag, Store, Truck, User } from 'lucide-react'
+import { ClipboardList, Home, Map as MapIcon, MessageCircle, Search, ShoppingBag, Store, Truck, User } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useApp } from '@/lib/store'
 import { useMessagesNonLus } from '@/lib/use-messages-non-lus'
@@ -19,7 +19,7 @@ const ESPACE_ICON: Record<Role, LucideIcon> = {
 }
 
 function iconFor(tabId: string, role: Role): LucideIcon {
-  if (tabId === 'accueil') return Home
+  if (tabId === 'accueil') return role === 'livreur' ? MapIcon : Home
   if (tabId === 'recherche') return Search
   if (tabId === 'panier') return ShoppingBag
   if (tabId === 'commandes') return ClipboardList

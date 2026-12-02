@@ -257,3 +257,18 @@
   background: rgba(255, 255, 255, 0.28);
   animation: wave-up-delay 2s ease-in-out infinite 0.6s;
 }
+
+/* ── Espace livreur ── */
+@keyframes sa-sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+.animate-sheet-up { animation: sa-sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes sa-ring {
+  0%   { transform: scale(0.6); opacity: 0.7; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+.animate-ring { animation: sa-ring 1.8s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up, .animate-ring { animation: none; }
+}
