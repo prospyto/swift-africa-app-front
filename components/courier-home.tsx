@@ -81,6 +81,7 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
   const vues = useRef<Set<number>>(new Set())
   const sonneries = useRef<number | null>(null)
   const derniereEnvoi = useRef(0)
+  const dernierePresence = useRef(0)
   const muetRef = useRef(false)
   muetRef.current = muet
 
@@ -177,6 +178,11 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
         setGpsErreur(null)
         const pt = { latitude: p.coords.latitude, longitude: p.coords.longitude }
         setPosition(pt)
+        // En ligne : le serveur connaît notre position et nous propose les missions les plus proches d'abord.
+        if (Date.now() - dernierePresence.current > 15_000) {
+          dernierePresence.current = Date.now()
+          apiFetch('livreur/position/', { method: 'POST', body: pt }).catch(() => {})
+        }
         if (activeId != null && Date.now() - derniereEnvoi.current > 5_000) {
           derniereEnvoi.current = Date.now()
           apiFetch(`missions/${activeId}/position/`, { method: 'POST', body: pt }).catch(() => {})
