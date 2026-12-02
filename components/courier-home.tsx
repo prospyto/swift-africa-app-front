@@ -1,5 +1,6 @@
 'use client'
 
+import { repeterSiVisible } from '@/lib/repeter'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { Check, Crosshair, MapPin, Navigation, Volume2, VolumeX, X } from 'lucide-react'
@@ -126,8 +127,7 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
       return
     }
     charger()
-    const t = setInterval(charger, 8_000)
-    return () => clearInterval(t)
+    return repeterSiVisible(charger, 8_000)
   }, [enLigne, active, charger])
 
   const offres = useMemo(() => disponibles.filter((m) => !ignorees.includes(m.id)), [disponibles, ignorees])

@@ -1,5 +1,6 @@
 'use client'
 
+import { repeterSiVisible } from '@/lib/repeter'
 import { useState, useEffect, useCallback } from 'react'
 import {
   Wallet,
@@ -428,8 +429,7 @@ function CourierSpace() {
   // Une mission acceptée depuis la carte apparaît ici : on rafraîchit les commandes régulièrement.
   useEffect(() => {
     refreshOrders()
-    const interval = setInterval(refreshOrders, 20_000)
-    return () => clearInterval(interval)
+    return repeterSiVisible(refreshOrders, 30_000)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

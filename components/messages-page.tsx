@@ -1,5 +1,6 @@
 'use client'
 
+import { repeterSiVisible } from '@/lib/repeter'
 import { useCallback, useEffect, useState } from 'react'
 import { ClipboardList, MessageCircle } from 'lucide-react'
 import { GlassCard } from '@/components/glass'
@@ -32,8 +33,7 @@ export function MessagesPage() {
 
   useEffect(() => {
     charger()
-    const t = setInterval(charger, 20_000)
-    return () => clearInterval(t)
+    return repeterSiVisible(charger, 30_000)
   }, [charger])
 
   return (

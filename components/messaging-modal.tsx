@@ -1,5 +1,6 @@
 'use client'
 
+import { repeterSiVisible } from '@/lib/repeter'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { Send, X, MessageCircle, Loader2 } from 'lucide-react'
 import { GlassCard, Spinner } from '@/components/glass'
@@ -113,8 +114,7 @@ export function MessagingModal({ orderId, open, onClose, initialAvecRole }: Mess
     setLoading(true)
     setConv(null)
     loadConv()
-    pollRef.current = setInterval(loadConv, 5000)
-    return () => { if (pollRef.current) clearInterval(pollRef.current) }
+    return repeterSiVisible(loadConv, 8_000)
   }, [open, loadConv])
 
   // Scroll en bas à chaque nouveau message

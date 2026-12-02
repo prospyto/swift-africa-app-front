@@ -1,5 +1,6 @@
 'use client'
 
+import { repeterSiVisible } from '@/lib/repeter'
 import { useEffect, useState } from 'react'
 import { apiFetch } from '@/lib/api'
 
@@ -21,8 +22,8 @@ export function useMessagesNonLus(actif: boolean): number {
       }
     }
     charger()
-    const t = setInterval(charger, 30_000)
-    return () => { vivant = false; clearInterval(t) }
+    const arreter = repeterSiVisible(charger, 45_000)
+    return () => { vivant = false; arreter() }
   }, [actif])
   return n
 }

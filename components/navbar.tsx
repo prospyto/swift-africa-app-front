@@ -1,5 +1,6 @@
 'use client'
 
+import { repeterSiVisible } from '@/lib/repeter'
 import { useEffect, useState, useRef } from 'react'
 import { Truck, Settings, Bell, MessageCircle, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -40,8 +41,7 @@ export function Navbar({ onTab, onOpenSettings, onOpenConversation }: NavbarProp
       }
     }
     fetchNonLus()
-    const interval = setInterval(fetchNonLus, 15_000)
-    return () => clearInterval(interval)
+    return repeterSiVisible(fetchNonLus, 30_000)
   }, [user])
 
   // Fermer le panel si clic dehors

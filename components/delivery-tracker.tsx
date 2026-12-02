@@ -1,5 +1,6 @@
 'use client'
 
+import { repeterSiVisible } from '@/lib/repeter'
 import { useEffect, useState, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import { MapPin, Loader2, Navigation, Clock } from 'lucide-react'
@@ -55,8 +56,7 @@ export function DeliveryTracker({ missionId }: { missionId: number }) {
   useEffect(() => {
     fetchData()
     // Polling toutes les 10s pour suivre le livreur en temps réel
-    const interval = setInterval(fetchData, 10_000)
-    return () => clearInterval(interval)
+    return repeterSiVisible(fetchData, 12_000)
   }, [fetchData])
 
   if (loading) return (

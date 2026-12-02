@@ -1,5 +1,6 @@
 'use client'
 
+import { repeterSiVisible } from '@/lib/repeter'
 import {
   createContext,
   useCallback,
@@ -262,8 +263,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!user) return
     loadOrders()
-    const interval = setInterval(loadOrders, 30_000)
-    return () => clearInterval(interval)
+    return repeterSiVisible(loadOrders, 45_000)
   }, [user, loadOrders])
 
   // ----- auth -----
