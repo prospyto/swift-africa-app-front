@@ -16,15 +16,30 @@ export interface Point {
   longitude: number
 }
 
-interface Props {
+/** Trajet à montrer : (position du livreur →) récupération → livraison. `cle` change quand le trajet change. */
+export interface Itineraire {
+  cle: string
+  depart: Point | null
+  arrivee: Point
+  avecPosition: boolean
+}
+
+export interface ResumeItineraire {
+  km: number
+  minutes: number
+}
+
+export interface PropsCarte {
   position: Point | null
   pins: PinMission[]
-  /** mission acceptée : départ → arrivée tracés sur la carte */
-  trajet: { depart: Point | null; arrivee: Point } | null
+  itineraire: Itineraire | null
   onChoisir: (id: number) => void
   /** déclenche un recentrage sur le livreur (valeur qui change à chaque demande) */
   recentrer: number
+  onItineraire?: (r: ResumeItineraire | null) => void
 }
+
+type Props = PropsCarte
 
 const CENTRE_DEFAUT: [number, number] = [6.3703, 2.3912] // Cotonou
 
@@ -64,7 +79,7 @@ function iconePoint(couleur: string) {
   })
 }
 
-export default function CourierMap({ position, pins, trajet, onChoisir, recentrer }: Props) {
+export default function CourierMap({ position, pins, itineraire: trajet, onChoisir, recentrer }: Props) {
   const conteneur = useRef<HTMLDivElement | null>(null)
   const carte = useRef<L.Map | null>(null)
   const couche = useRef<L.LayerGroup | null>(null)
@@ -152,7 +167,6 @@ export default function CourierMap({ position, pins, trajet, onChoisir, recentre
       const limites = L.latLngBounds(points)
       if (position) limites.extend([position.latitude, position.longitude])
       map.fitBounds(limites, { padding: [60, 60], maxZoom: 15 })
-      return
     }
 
     for (const p of pins) {

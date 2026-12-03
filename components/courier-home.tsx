@@ -3,16 +3,18 @@
 import { repeterSiVisible } from '@/lib/repeter'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { Check, Crosshair, MapPin, Navigation, Volume2, VolumeX, X } from 'lucide-react'
+import { Check, LocateFixed, MapPin, Navigation, Volume2, VolumeX, X } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { armerSon, sonnerieMission, vibrerMission } from '@/lib/alerte-son'
 import { formatXOF, useApp } from '@/lib/store'
-import type { PinMission, Point } from '@/components/courier-map'
+import { CLE_GOOGLE_MAPS } from '@/lib/google-maps'
+import type { Itineraire, PinMission, Point, PropsCarte, ResumeItineraire } from '@/components/courier-map'
 
-const CourierMap = dynamic(() => import('./courier-map'), {
-  ssr: false,
-  loading: () => <div className="absolute inset-0 bg-[#0f172a]" />,
-})
+// Google Maps quand une clé est configurée ; sinon la carte libre (Leaflet) sert de secours.
+const CourierMap = dynamic<PropsCarte>(
+  () => (CLE_GOOGLE_MAPS ? import('./courier-map-google') : import('./courier-map')),
+  { ssr: false, loading: () => <div className="absolute inset-0 bg-[#e5e3df]" /> },
+)
 
 interface Mission {
   id: number
@@ -78,6 +80,7 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
   const [accepte, setAccepte] = useState<number | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [recentrer, setRecentrer] = useState(0)
+  const [resume, setResume] = useState<ResumeItineraire | null>(null)
 
   const vues = useRef<Set<number>>(new Set())
   const sonneries = useRef<number | null>(null)
@@ -269,20 +272,26 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
     })
   }, [offres, offre, enLigne, active])
 
-  const trajet = useMemo(() => {
-    if (!active || !aDesCoordonnees(active.ville_arrivee_latitude, active.ville_arrivee_longitude)) return null
+  // Trajet affiché : celui de la mission en cours, sinon celui de l'offre sélectionnée
+  const itineraire: Itineraire | null = useMemo(() => {
+    const m = active ?? (enLigne ? offre : null)
+    if (!m || !aDesCoordonnees(m.ville_arrivee_latitude, m.ville_arrivee_longitude)) return null
     return {
-      depart: aDesCoordonnees(active.ville_depart_latitude, active.ville_depart_longitude)
-        ? { latitude: active.ville_depart_latitude as number, longitude: active.ville_depart_longitude as number }
+      cle: `${active ? 'm' : 'o'}${m.id}`,
+      depart: aDesCoordonnees(m.ville_depart_latitude, m.ville_depart_longitude)
+        ? { latitude: m.ville_depart_latitude as number, longitude: m.ville_depart_longitude as number }
         : null,
-      arrivee: { latitude: active.ville_arrivee_latitude as number, longitude: active.ville_arrivee_longitude as number },
+      arrivee: { latitude: m.ville_arrivee_latitude as number, longitude: m.ville_arrivee_longitude as number },
+      avecPosition: true,
     }
-  }, [active])
+  }, [active, offre, enLigne])
+
+  const surItineraire = useCallback((r: ResumeItineraire | null) => setResume(r), [])
 
   return (
     <section className="mx-auto w-full max-w-5xl px-3 py-3 md:px-6">
       <div className="relative h-[calc(100dvh-10.5rem)] min-h-[460px] overflow-hidden rounded-3xl bg-[#0f172a] shadow-xl">
-        <CourierMap position={position} pins={pins} trajet={trajet} onChoisir={setChoisie} recentrer={recentrer} />
+        <CourierMap position={position} pins={pins} itineraire={itineraire} onChoisir={setChoisie} recentrer={recentrer} onItineraire={surItineraire} />
 
         {/* Haut : statut, gains, son, recentrage */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex items-start justify-between gap-2">
@@ -320,10 +329,10 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
               type="button"
               onClick={() => setRecentrer((n) => n + 1)}
               disabled={!position}
-              aria-label="Me recentrer sur la carte"
+              aria-label="Ma position" title="Ma position"
               className="flex size-9 items-center justify-center rounded-full bg-[#111827]/90 text-white shadow-lg backdrop-blur disabled:opacity-40"
             >
-              <Crosshair className="size-4" />
+              <LocateFixed className="size-4" />
             </button>
           </div>
         </div>
@@ -337,7 +346,7 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
         {/* Bas : une seule carte à la fois */}
         <div className="absolute inset-x-3 bottom-3 z-[500]">
           {active ? (
-            <MissionEnCours mission={active} position={position} onConfirmer={() => onTab('espace')} />
+            <MissionEnCours mission={active} position={position} resume={resume} onConfirmer={() => onTab('espace')} />
           ) : !enLigne ? (
             <Panneau>
               <p className="text-lg font-black tracking-tight">Vous êtes hors ligne</p>
@@ -352,6 +361,7 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
               rang={Math.max(0, offres.indexOf(offre)) + 1}
               total={offres.length}
               position={position}
+              resume={resume}
               occupe={accepte === offre.id}
               erreur={erreur}
               onAccepter={() => accepter(offre.id)}
@@ -413,12 +423,13 @@ function Trajet({ depart, arrivee, adresse }: { depart: string; arrivee: string;
 }
 
 function Offre({
-  mission, rang, total, position, occupe, erreur, onAccepter, onIgnorer, onSuivante,
+  mission, rang, total, position, resume, occupe, erreur, onAccepter, onIgnorer, onSuivante,
 }: {
   mission: Mission
   rang: number
   total: number
   position: Point | null
+  resume: ResumeItineraire | null
   occupe: boolean
   erreur: string | null
   onAccepter: () => void
@@ -462,7 +473,11 @@ function Offre({
           <p className="mt-1.5 text-xs text-white/60">vous gagnez</p>
         </div>
         <div className="text-right text-xs leading-relaxed text-white/70">
-          {km != null && <p>Trajet ≈ <span className="font-semibold text-white">{formatKm(km)}</span></p>}
+          {resume ? (
+            <p>Par la route <span className="font-semibold text-white">{formatKm(resume.km)} · {resume.minutes} min</span></p>
+          ) : (
+            km != null && <p>Trajet ≈ <span className="font-semibold text-white">{formatKm(km)}</span></p>
+          )}
           {kmJusquaDepart != null && <p>À <span className="font-semibold text-white">{formatKm(kmJusquaDepart)}</span> de vous</p>}
         </div>
       </div>
@@ -495,33 +510,44 @@ function Offre({
   )
 }
 
-function MissionEnCours({ mission, position, onConfirmer }: { mission: Mission; position: Point | null; onConfirmer: () => void }) {
+function MissionEnCours({ mission, position, resume, onConfirmer }: { mission: Mission; position: Point | null; resume: ResumeItineraire | null; onConfirmer: () => void }) {
   const destination =
     aDesCoordonnees(mission.ville_arrivee_latitude, mission.ville_arrivee_longitude)
       ? { latitude: mission.ville_arrivee_latitude as number, longitude: mission.ville_arrivee_longitude as number }
       : null
+  const depart = aDesCoordonnees(mission.ville_depart_latitude, mission.ville_depart_longitude)
+    ? { latitude: mission.ville_depart_latitude as number, longitude: mission.ville_depart_longitude as number }
+    : null
   const restant = position && destination ? distanceKm(position, destination) : null
+  const lien = destination
+    ? `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${destination.latitude},${destination.longitude}` +
+      (depart ? `&waypoints=${depart.latitude},${depart.longitude}` : '')
+    : null
   const arrive = restant != null && restant < 0.3
 
   return (
     <Panneau>
       <div className="mb-3 flex items-center justify-between gap-2">
         <span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-300">Mission en cours</span>
-        {restant != null && (
-          <span className="text-sm font-semibold tabular-nums">{arrive ? 'Vous êtes arrivé' : `${formatKm(restant)} restants`}</span>
+        {arrive ? (
+          <span className="text-sm font-semibold">Vous êtes arrivé</span>
+        ) : resume ? (
+          <span className="text-sm font-semibold tabular-nums">{resume.minutes} min · {formatKm(resume.km)}</span>
+        ) : (
+          restant != null && <span className="text-sm font-semibold tabular-nums">{formatKm(restant)} restants</span>
         )}
       </div>
       <Trajet depart={mission.ville_depart_nom || '—'} arrivee={mission.ville_arrivee_nom || '—'} adresse={mission.adresse_precise} />
       <div className="mt-5 flex gap-3">
-        {destination && (
+        {lien && (
           <a
-            href={`https://www.google.com/maps/dir/?api=1&destination=${destination.latitude},${destination.longitude}`}
+            href={lien}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="Ouvrir l'itinéraire dans Google Maps"
+            aria-label="Lancer la navigation guidée dans Google Maps"
             className="flex h-14 shrink-0 items-center justify-center gap-2 rounded-2xl bg-white/10 px-5 text-sm font-semibold transition hover:bg-white/20"
           >
-            <Navigation className="size-4" /> Itinéraire
+            <Navigation className="size-4" /> Naviguer
           </a>
         )}
         <button
