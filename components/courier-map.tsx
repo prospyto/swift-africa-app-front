@@ -41,6 +41,16 @@ export interface PropsCarte {
 
 type Props = PropsCarte
 
+function distanceM(a: Point, b: Point) {
+  const R = 6371000
+  const dLat = ((b.latitude - a.latitude) * Math.PI) / 180
+  const dLon = ((b.longitude - a.longitude) * Math.PI) / 180
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.latitude * Math.PI) / 180) * Math.cos((b.latitude * Math.PI) / 180) * Math.sin(dLon / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
+}
+
 const CENTRE_DEFAUT: [number, number] = [6.3703, 2.3912] // Cotonou
 
 function iconeLivreur() {
@@ -79,12 +89,15 @@ function iconePoint(couleur: string) {
   })
 }
 
-export default function CourierMap({ position, pins, itineraire: trajet, onChoisir, recentrer }: Props) {
+export default function CourierMap({ position, pins, itineraire: trajet, onChoisir, recentrer, onItineraire }: Props) {
   const conteneur = useRef<HTMLDivElement | null>(null)
   const carte = useRef<L.Map | null>(null)
   const couche = useRef<L.LayerGroup | null>(null)
   const marqueurLivreur = useRef<L.Marker | null>(null)
   const premierCentrage = useRef(true)
+  const onItineraireRef = useRef(onItineraire)
+  onItineraireRef.current = onItineraire
+  const trace = useRef<{ cle: string; origine: Point | null; couche: L.LayerGroup; stop: AbortController } | null>(null)
   const onChoisirRef = useRef(onChoisir)
   onChoisirRef.current = onChoisir
 
@@ -106,11 +119,11 @@ export default function CourierMap({ position, pins, itineraire: trajet, onChois
     }
 
     const map = L.map(conteneur.current, { center: CENTRE_DEFAUT, zoom: 13, zoomControl: false, attributionControl: false })
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
       subdomains: 'abcd',
       maxZoom: 19,
     }).addTo(map)
-    L.control.attribution({ prefix: false, position: 'bottomleft' }).addAttribution('© OpenStreetMap © CARTO').addTo(map)
+    L.control.attribution({ prefix: false, position: 'bottomleft' }).addAttribution('© OpenStreetMap © CARTO · Itinéraires OSRM').addTo(map)
     couche.current = L.layerGroup().addTo(map)
     carte.current = map
 
@@ -157,25 +170,71 @@ export default function CourierMap({ position, pins, itineraire: trajet, onChois
     if (!map || !groupe) return
     groupe.clearLayers()
 
-    if (trajet) {
-      const points: L.LatLngExpression[] = []
-      if (trajet.depart) points.push([trajet.depart.latitude, trajet.depart.longitude])
-      points.push([trajet.arrivee.latitude, trajet.arrivee.longitude])
-      if (trajet.depart) L.marker(points[0], { icon: iconePoint('#ff6b00'), interactive: false }).addTo(groupe)
-      L.marker(points[points.length - 1], { icon: iconePoint('#0f9668'), interactive: false }).addTo(groupe)
-      if (points.length > 1) L.polyline(points, { color: '#ff6b00', weight: 4, opacity: 0.85, dashArray: '2 8', lineCap: 'round' }).addTo(groupe)
-      const limites = L.latLngBounds(points)
-      if (position) limites.extend([position.latitude, position.longitude])
-      map.fitBounds(limites, { padding: [60, 60], maxZoom: 15 })
-    }
-
     for (const p of pins) {
       L.marker([p.latitude, p.longitude], { icon: iconePrix(p.prix, p.choisie), zIndexOffset: p.choisie ? 500 : 0 })
         .on('click', () => onChoisirRef.current(p.id))
         .addTo(groupe)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pins, trajet])
+  }, [pins])
 
-  return <div ref={conteneur} className="absolute inset-0 bg-[#0f172a]" />
+  // Itinéraire par la route (service OSRM gratuit, sans clé) ; ligne droite si le service ne répond pas.
+  const cle = trajet?.cle ?? ''
+  useEffect(() => {
+    const map = carte.current
+    if (!map) return
+    const effacer = () => {
+      if (!trace.current) return
+      trace.current.stop.abort()
+      trace.current.couche.remove()
+      trace.current = null
+    }
+    if (!trajet) {
+      effacer()
+      onItineraireRef.current?.(null)
+      return
+    }
+    const origine = trajet.avecPosition ? position : null
+    const courant = trace.current
+    if (courant && courant.cle === cle) {
+      const bouge = origine ? (courant.origine ? distanceM(origine, courant.origine) > 400 : true) : false
+      if (!bouge) return
+    }
+    effacer()
+
+    const points: Point[] = [...(origine ? [origine] : []), ...(trajet.depart ? [trajet.depart] : []), trajet.arrivee]
+    const couche = L.layerGroup().addTo(map)
+    const stop = new AbortController()
+    trace.current = { cle, origine, couche, stop }
+    if (trajet.depart) L.marker([trajet.depart.latitude, trajet.depart.longitude], { icon: iconePoint('#ff6b00'), interactive: false }).addTo(couche)
+    L.marker([trajet.arrivee.latitude, trajet.arrivee.longitude], { icon: iconePoint('#0f9668'), interactive: false }).addTo(couche)
+
+    const cadrer = (pts: L.LatLngExpression[]) =>
+      map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, 90], paddingBottomRight: [40, 340], maxZoom: 16 })
+    const droit = () => {
+      const pts: L.LatLngExpression[] = points.map((p) => [p.latitude, p.longitude])
+      L.polyline(pts, { color: '#ff6b00', weight: 4, opacity: 0.85, dashArray: '2 8', lineCap: 'round' }).addTo(couche)
+      cadrer(pts)
+      onItineraireRef.current?.(null)
+    }
+
+    const chemin = points.map((p) => `${p.longitude},${p.latitude}`).join(';')
+    fetch(`https://router.project-osrm.org/route/v1/driving/${chemin}?overview=full&geometries=geojson`, { signal: stop.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('osrm'))))
+      .then((d) => {
+        const route = d?.routes?.[0]
+        if (!route) throw new Error('aucune route')
+        const pts: L.LatLngExpression[] = route.geometry.coordinates.map((c: [number, number]) => [c[1], c[0]])
+        L.polyline(pts, { color: '#ffffff', weight: 9, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }).addTo(couche)
+        L.polyline(pts, { color: '#ff6b00', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(couche)
+        cadrer(pts)
+        onItineraireRef.current?.({ km: route.distance / 1000, minutes: Math.max(1, Math.round(route.duration / 60)) })
+      })
+      .catch((e) => {
+        if (e?.name !== 'AbortError') droit()
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cle, position])
+
+  return <div ref={conteneur} className="absolute inset-0 bg-[#e5e3df]" />
 }

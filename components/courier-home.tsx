@@ -10,7 +10,7 @@ import { formatXOF, useApp } from '@/lib/store'
 import { CLE_GOOGLE_MAPS } from '@/lib/google-maps'
 import type { Itineraire, PinMission, Point, PropsCarte, ResumeItineraire } from '@/components/courier-map'
 
-// Google Maps quand une clé est configurée ; sinon la carte libre (Leaflet) sert de secours.
+// Carte libre (OpenStreetMap), gratuite et sans clé. Google Maps ne s'active que si une clé est configurée.
 const CourierMap = dynamic<PropsCarte>(
   () => (CLE_GOOGLE_MAPS ? import('./courier-map-google') : import('./courier-map')),
   { ssr: false, loading: () => <div className="absolute inset-0 bg-[#e5e3df]" /> },
