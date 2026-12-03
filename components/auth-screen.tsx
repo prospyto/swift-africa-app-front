@@ -189,7 +189,7 @@ export function AuthScreen({
           <div className="flex items-center gap-8">
             {[
               { value: '15', label: 'pays CEDEAO' },
-              { value: '10%', label: 'commission seulement' },
+              { value: '3%', label: 'commission seulement' },
               { value: '3min', label: 'pour créer une boutique' },
             ].map((s) => (
               <div key={s.label}>
