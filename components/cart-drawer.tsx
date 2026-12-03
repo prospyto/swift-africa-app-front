@@ -220,8 +220,8 @@ export function CartDrawer({
               <div className="mb-4 flex items-start gap-2 rounded-2xl bg-success/10 p-3 text-xs text-success">
                 <ShieldCheck className="size-4 shrink-0" />
                 <span>
-                  Paiement sécurisé par Escrow. Un code OTP à 4 chiffres sera
-                  généré pour valider la livraison.
+                  Paiement simulé pour le moment : aucun argent réel n'est débité.
+                  Un code à 4 chiffres validera la livraison.
                 </span>
               </div>
 

@@ -1,6 +1,6 @@
 'use client'
 
-/** Mettre NEXT_PUBLIC_MAINTENANCE=off (variable d'environnement du front) pour masquer l'avis. */
+/** Avis « mode simulation ». Mettre NEXT_PUBLIC_MAINTENANCE=off (variable d'environnement du front) pour le masquer. */
 export const MAINTENANCE_ACTIVE = process.env.NEXT_PUBLIC_MAINTENANCE !== 'off'
 
 /** Chemin d'une roue dentée : `dents` dents, du rayon `creux` au rayon `sommet`, centrée en (0, 0). */
@@ -20,7 +20,7 @@ function cheminRoue(dents: number, creux: number, sommet: number) {
 const GRANDE = cheminRoue(12, 26, 33)
 const PETITE = cheminRoue(8, 16, 22)
 
-/** Avis « maintenance en cours » avec deux engrenages qui tournent en sens contraire. */
+/** Avis « mode simulation » avec deux engrenages qui tournent en sens contraire. */
 export function MaintenanceNotice() {
   if (!MAINTENANCE_ACTIVE) return null
   return (
@@ -46,9 +46,9 @@ export function MaintenanceNotice() {
         </g>
       </svg>
       <div className="min-w-0">
-        <p className="text-sm font-bold text-white">Maintenance en cours</p>
+        <p className="text-sm font-bold text-white">Mode simulation</p>
         <p className="mt-0.5 text-xs leading-relaxed text-white/70">
-          Nous améliorons Swift Africa. La connexion peut être lente ou interrompue quelques instants ; réessayez dans un moment.
+          Swift Africa est en phase de test : les paiements sont simulés et aucun argent réel n'est débité. Vous pouvez tout essayer sans risque.
         </p>
       </div>
     </div>

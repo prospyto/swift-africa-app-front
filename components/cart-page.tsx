@@ -262,8 +262,8 @@ export function CartPage({
       <p className="mt-4 flex items-start gap-2 rounded-2xl bg-success/10 p-3 text-xs text-success">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" />
         <span>
-          Chaque boutique a sa commande et son livreur. Vous payez depuis votre solde, l'argent reste en sécurité jusqu'à la
-          livraison confirmée par le code OTP.
+          Chaque boutique a sa commande et son livreur. Le paiement est simulé pour le moment : aucun argent réel n'est débité.
+          Un code à 4 chiffres validera la livraison.
         </span>
       </p>
     </section>
