@@ -8,6 +8,7 @@ import {
   Zap, Lock, MapPin, ArrowLeft,
 } from 'lucide-react'
 import { Spinner } from '@/components/glass'
+import { MaintenanceNotice } from '@/components/maintenance-notice'
 import { GoogleButton, GOOGLE_CLIENT_ID } from '@/components/google-button'
 import { useApp } from '@/lib/store'
 import type { Role } from '@/lib/types'
@@ -214,6 +215,8 @@ export function AuthScreen({
             </div>
             <p className="text-xl font-black text-white">Swift Africa</p>
           </Link>
+
+          <MaintenanceNotice />
 
           {/* Titre */}
           <div className="mb-7">

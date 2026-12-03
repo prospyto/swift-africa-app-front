@@ -272,3 +272,13 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet-up, .animate-ring { animation: none; }
 }
+
+/* ── Avis de maintenance : engrenages ── */
+@keyframes sa-tourner { to { transform: rotate(360deg); } }
+@keyframes sa-tourner-inverse { to { transform: rotate(-360deg); } }
+.sa-engrenage { transform-box: fill-box; transform-origin: center; }
+.sa-engrenage-sens1 { animation: sa-tourner 6s linear infinite; }
+.sa-engrenage-sens2 { animation: sa-tourner-inverse 4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sa-engrenage-sens1, .sa-engrenage-sens2 { animation: none; }
+}
