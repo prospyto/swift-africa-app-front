@@ -21,7 +21,16 @@ interface Activite {
   dernieres_commandes: { id: number; statut: string; montant: number; cree_le: string; etiquette: string; acheteur: string }[]
 }
 
+interface Visites {
+  visites: number
+  visiteurs_distincts: number
+  via_lien_partage: number
+  vues_produits: number
+  produits_les_plus_vus: { id: number; nom: string; vues: number }[]
+}
+
 const PERIODES = [7, 30, 90] as const
+const STOCK_BAS = 3 // en dessous (et au-dessus de 0), on prévient le vendeur
 
 const STATUTS: Record<string, string> = {
   en_attente: 'À payer',
@@ -188,6 +197,7 @@ export function VendeurAccueil({ onTab }: { onTab: (id: string) => void }) {
   const [jours, setJours] = useState<(typeof PERIODES)[number]>(30)
   const [data, setData] = useState<Activite | null>(null)
   const [erreur, setErreur] = useState(false)
+  const [visites, setVisites] = useState<Visites | null>(null)
   const [produits, setProduits] = useState<Product[] | null>(null)
 
   const charger = useCallback(async () => {
@@ -202,6 +212,11 @@ export function VendeurAccueil({ onTab }: { onTab: (id: string) => void }) {
   useEffect(() => { charger() }, [charger])
 
   useEffect(() => {
+    setVisites(null)
+    apiFetch<Visites>(`ma-boutique/visites/?jours=${jours}`).then(setVisites).catch(() => setVisites(null))
+  }, [jours])
+
+  useEffect(() => {
     apiFetch<Product[]>('produits/?mine=1').then(setProduits).catch(() => setProduits([]))
   }, [])
 
@@ -209,10 +224,12 @@ export function VendeurAccueil({ onTab }: { onTab: (id: string) => void }) {
     const liste = produits ?? []
     const publies = liste.filter((p) => !p.brouillon)
     const epuises = publies.filter((p) => p.stock === 0).length
+    const stockBas = publies.filter((p) => typeof p.stock === 'number' && p.stock > 0 && p.stock <= STOCK_BAS).length
     const brouillons = liste.filter((p) => p.brouillon).length
     const aCompleter = publies.filter((p) => !p.description?.trim() || !p.allee).length
     const r: string[] = []
     if (epuises) r.push(`${epuises} produit${epuises > 1 ? 's' : ''} épuisé${epuises > 1 ? 's' : ''} : remettez du stock`)
+    if (stockBas) r.push(`${stockBas} produit${stockBas > 1 ? 's' : ''} bientôt épuisé${stockBas > 1 ? 's' : ''} (${STOCK_BAS} restants ou moins)`)
     if (brouillons) r.push(`${brouillons} brouillon${brouillons > 1 ? 's' : ''} à compléter pour être publié${brouillons > 1 ? 's' : ''}`)
     if (aCompleter) r.push(`${aCompleter} produit${aCompleter > 1 ? 's' : ''} sans description ou sans allée`)
     return r
@@ -222,6 +239,7 @@ export function VendeurAccueil({ onTab }: { onTab: (id: string) => void }) {
   const aPayer = data?.a_traiter.en_attente ?? 0
   const rienATraiter = !aPayer && !encours && !nonLus && alertes.length === 0
   const maxProduit = Math.max(...(data?.produits_vendus ?? []).map((p) => p.ventes), 1)
+  const maxVues = Math.max(...(visites?.produits_les_plus_vus ?? []).map((p) => p.vues), 1)
 
   return (
     <section className="mx-auto w-full max-w-4xl px-3 py-6 md:px-6 md:py-8">
@@ -354,6 +372,54 @@ export function VendeurAccueil({ onTab }: { onTab: (id: string) => void }) {
               </ul>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Visites de la boutique */}
+      {visites && (
+        <div className="mt-8 border-t border-black/10 pt-5">
+          <h2 className="mb-4 text-base font-bold">Visites de la boutique</h2>
+          {visites.visites === 0 && visites.vues_produits === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Aucune visite sur cette période. Partagez le lien de votre boutique (Paramètres) sur WhatsApp et vos réseaux pour être vu.
+            </p>
+          ) : (
+            <div className="grid gap-8 lg:grid-cols-2 lg:gap-10">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
+                {[
+                  { libelle: 'Visiteurs', valeur: visites.visiteurs_distincts },
+                  { libelle: 'Visites de la boutique', valeur: visites.visites },
+                  { libelle: 'Venus par votre lien partagé', valeur: visites.via_lien_partage },
+                  { libelle: 'Produits consultés', valeur: visites.vues_produits },
+                ].map((m) => (
+                  <div key={m.libelle}>
+                    <dd className="text-2xl font-bold leading-none tabular-nums">{m.valeur.toLocaleString('fr-FR')}</dd>
+                    <dt className="mt-1 text-xs text-muted-foreground">{m.libelle}</dt>
+                  </div>
+                ))}
+              </dl>
+              <div>
+                <p className="mb-3 text-sm font-medium text-muted-foreground">Produits les plus consultés</p>
+                {visites.produits_les_plus_vus.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Aucun produit consulté pour l'instant.</p>
+                ) : (
+                  <ol className="grid gap-3">
+                    {visites.produits_les_plus_vus.map((p) => (
+                      <li key={p.id}>
+                        <div className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="truncate font-medium">{p.nom}</span>
+                          <span className="shrink-0 tabular-nums text-muted-foreground">{p.vues} vue{p.vues > 1 ? 's' : ''}</span>
+                        </div>
+                        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-black/5">
+                          <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max(4, (p.vues / maxVues) * 100)}%` }} />
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>
