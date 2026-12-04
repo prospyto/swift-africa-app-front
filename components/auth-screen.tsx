@@ -188,7 +188,7 @@ export function AuthScreen({
           {/* Stats */}
           <div className="flex items-center gap-8">
             {[
-              { value: '15', label: 'pays CEDEAO' },
+              { value: '12', label: 'départements du Bénin' },
               { value: '3%', label: 'commission seulement' },
               { value: '3min', label: 'pour créer une boutique' },
             ].map((s) => (

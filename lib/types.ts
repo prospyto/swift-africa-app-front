@@ -14,6 +14,8 @@ export interface User {
   scores?: Partial<Record<Role, number>>
   /** false = compte créé avec Google, sans mot de passe */
   a_mot_de_passe?: boolean
+  /** compte d'administration : accès à la page /gestion */
+  estAdmin?: boolean
 }
 
 export interface Product {

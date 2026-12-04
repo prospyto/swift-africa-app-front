@@ -5,7 +5,10 @@ const WHATSAPP = '2290190685684'
 const PHONE = '+22901906856 84'
 const EMAIL = 'swiftafrica0@gmail.com'
 
-const PAYS = ['Bénin', 'Côte d\'Ivoire', 'Sénégal', 'Mali', 'Togo', 'Niger']
+const DEPARTEMENTS = [
+  'Alibori', 'Atacora', 'Atlantique', 'Borgou', 'Collines', 'Couffo',
+  'Donga', 'Littoral', 'Mono', 'Ouémé', 'Plateau', 'Zou',
+]
 
 export function Footer() {
   return (
@@ -65,20 +68,15 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Pays */}
+          {/* Départements */}
           <div>
             <h3 className="mb-4 flex items-center gap-1.5 text-sm font-bold uppercase tracking-widest text-gray-400">
               <Globe className="size-4" />
-              Zones couvertes
+              Départements du Bénin
             </h3>
-            <ul className="space-y-2 text-sm text-gray-300">
-              {PAYS.map((pays, i) => (
-                <li key={i} className="flex items-center gap-2">
-                  <span className={i > 0 ? 'text-gray-500 text-xs' : 'font-semibold text-white'}>
-                    {pays}
-                  </span>
-                  {i > 0 && <span className="text-xs text-gray-500">— bientôt</span>}
-                </li>
+            <ul className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm text-gray-300">
+              {DEPARTEMENTS.map((d) => (
+                <li key={d}>{d}</li>
               ))}
             </ul>
           </div>

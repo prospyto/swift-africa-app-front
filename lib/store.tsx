@@ -98,6 +98,7 @@ interface BackendMe {
   score?: number
   scores?: Partial<Record<Role, number>>
   a_mot_de_passe?: boolean
+  est_admin?: boolean
 }
 
 function backendMeToUser(me: BackendMe): User {
@@ -112,6 +113,7 @@ function backendMeToUser(me: BackendMe): User {
     score: me.score,
     scores: me.scores,
     a_mot_de_passe: me.a_mot_de_passe,
+    estAdmin: me.est_admin,
   }
 }
 
