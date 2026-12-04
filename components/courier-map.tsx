@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 
 export interface PinMission {
   id: number
@@ -104,13 +105,6 @@ export default function CourierMap({ position, pins, itineraire: trajet, onChois
   // Initialisation
   useEffect(() => {
     if (!conteneur.current) return
-    if (!document.getElementById('leaflet-css')) {
-      const link = document.createElement('link')
-      link.id = 'leaflet-css'
-      link.rel = 'stylesheet'
-      link.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'
-      document.head.appendChild(link)
-    }
     if (!document.getElementById('sa-pulse-css')) {
       const style = document.createElement('style')
       style.id = 'sa-pulse-css'
