@@ -71,12 +71,13 @@ function ilYa(iso: string | null) {
 }
 
 export function GestionPage() {
-  const [etat, setEtat] = useState<'chargement' | 'refuse' | 'ok'>('chargement')
+  const [etat, setEtat] = useState<'chargement' | 'deconnecte' | 'interdit' | 'ok'>('chargement')
   const [apercu, setApercu] = useState<Apercu | null>(null)
+  const [compte, setCompte] = useState('')
 
   useEffect(() => {
     if (!getToken()) {
-      setEtat('refuse')
+      setEtat('deconnecte')
       return
     }
     apiFetch<Apercu>('gestion/apercu/')
@@ -84,7 +85,20 @@ export function GestionPage() {
         setApercu(a)
         setEtat('ok')
       })
-      .catch((e) => setEtat(e instanceof ApiError && (e.status === 401 || e.status === 403) ? 'refuse' : 'refuse'))
+      .catch(async (e) => {
+        if (e instanceof ApiError && e.status === 401) {
+          setEtat('deconnecte')
+          return
+        }
+        // 403 : connecté, mais ce compte n'est pas administrateur. On montre lequel.
+        try {
+          const me = await apiFetch<{ email: string }>('auth/me/')
+          setCompte(me.email)
+        } catch {
+          // le message reste utile sans l'adresse
+        }
+        setEtat('interdit')
+      })
   }, [])
 
   return (
@@ -106,10 +120,14 @@ export function GestionPage() {
             <Loader2 className="size-4 animate-spin" /> Chargement…
           </p>
         )}
-        {etat === 'refuse' && (
+        {(etat === 'deconnecte' || etat === 'interdit') && (
           <div className="py-16 text-center">
             <p className="text-lg font-bold">Accès réservé aux administrateurs</p>
-            <p className="mt-2 text-sm text-gray-500">Connectez-vous avec le compte administrateur dans l’application, puis revenez ici.</p>
+            <p className="mt-2 text-sm text-gray-500">
+              {etat === 'deconnecte'
+                ? 'Vous n’êtes pas connecté. Connectez-vous avec le compte administrateur dans l’application, puis revenez ici.'
+                : `Vous êtes connecté${compte ? ` avec ${compte}` : ''}, mais ce compte n’est pas administrateur.`}
+            </p>
             <Link href="/app" className="mt-5 inline-block rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white">
               Ouvrir l’application
             </Link>
