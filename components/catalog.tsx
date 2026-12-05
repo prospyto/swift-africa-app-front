@@ -49,7 +49,7 @@ export function Catalog({
   onOpenSearch?: () => void
 }) {
   const mode: Variant = variant ?? (boutiqueId != null ? 'boutique' : 'accueil')
-  const { products, productsLoading, addToCart } = useApp()
+  const { products, productsLoading, addToCart, waking } = useApp()
 
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState('Tous')
@@ -346,6 +346,12 @@ export function Catalog({
             </button>
           )}
         </div>
+      )}
+
+      {productsLoading && waking && (
+        <p role="status" className="mt-4 rounded-xl bg-accent px-4 py-3 text-sm">
+          Le serveur démarre, les produits arrivent dans un instant (jusqu'à une minute).
+        </p>
       )}
 
       {productsLoading ? (

@@ -193,7 +193,7 @@ function Ligne({ icone: Icone, texte, valeur, onClick, alerte }: {
 /** Accueil du vendeur : ses ventes, ce qui demande son attention, ce qui se vend. */
 export function VendeurAccueil({ onTab }: { onTab: (id: string) => void }) {
   const { user } = useApp()
-  const nonLus = useMessagesNonLus(true)
+  const nonLus = useMessagesNonLus(true, true)
   const [jours, setJours] = useState<(typeof PERIODES)[number]>(30)
   const [data, setData] = useState<Activite | null>(null)
   const [erreur, setErreur] = useState(false)

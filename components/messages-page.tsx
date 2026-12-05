@@ -7,6 +7,7 @@ import { GlassCard } from '@/components/glass'
 import { MessagingModal } from '@/components/messaging-modal'
 import { QuestionsInbox } from '@/components/questions'
 import { apiFetch } from '@/lib/api'
+import { lireInvite } from '@/lib/invite'
 import { formatMessageTime, maskPhoneNumbers } from '@/lib/messaging'
 
 interface ConvCommande {
@@ -16,6 +17,32 @@ interface ConvCommande {
   dernier_message: string
   dernier_envoi: string
   non_lus: number
+}
+
+/** Onglet Messages d'un visiteur sans compte : ses questions aux vendeurs. */
+export function MessagesVisiteur({ onBrowse }: { onBrowse: () => void }) {
+  const vide = (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-black/15 bg-white/60 px-6 py-14 text-center">
+      <MessageCircle className="size-9 text-muted-foreground/60" />
+      <div>
+        <p className="font-semibold">Aucune discussion</p>
+        <p className="mt-1 text-sm text-muted-foreground">Ouvrez un produit et posez votre question au vendeur.</p>
+      </div>
+      <button
+        type="button"
+        onClick={onBrowse}
+        className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+      >
+        Voir les produits
+      </button>
+    </div>
+  )
+  return (
+    <section className="mx-auto grid max-w-2xl gap-5 px-3 py-6 md:px-6">
+      <h1 className="text-2xl font-bold tracking-tight">Messages</h1>
+      {lireInvite() ? <QuestionsInbox titre="Questions sur les produits" vide={vide} /> : vide}
+    </section>
+  )
 }
 
 /** Onglet Messages : questions sur les produits et discussions liées aux commandes, au même endroit. */

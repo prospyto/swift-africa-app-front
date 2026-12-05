@@ -36,7 +36,7 @@ export function Navbar() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
 
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/a-propos" className="flex items-center gap-2">
             <div className="flex size-9 items-center justify-center rounded-xl bg-[#ff6b00] text-white shadow-sm shadow-[#ff6b00]/30">
               <Truck className="size-5" />
             </div>
@@ -65,14 +65,14 @@ export function Navbar() {
           {/* CTA desktop */}
           <div className="hidden items-center gap-3 md:flex">
             <Link
-              href="/app?auth=login"
+              href="/?auth=login"
               className="text-sm font-semibold transition-colors hover:text-[#ff6b00]"
               style={{ color: scrolled ? '#374151' : 'rgba(255,255,255,0.85)' }}
             >
               Se connecter
             </Link>
             <Link
-              href="/app"
+              href="/"
               className="rounded-xl bg-[#ff6b00] px-4 py-2 text-sm font-bold text-white shadow-sm shadow-[#ff6b00]/30 transition hover:bg-[#e55f00] hover:scale-105"
             >
               Accéder au marché
@@ -114,14 +114,14 @@ export function Navbar() {
           ))}
           <div className="mt-2 grid grid-cols-2 gap-2 border-t border-gray-100 pt-3">
             <Link
-              href="/app?auth=login"
+              href="/?auth=login"
               onClick={() => setMenuOpen(false)}
               className="rounded-xl border border-gray-200 py-3 text-center text-sm font-semibold text-gray-700 transition hover:border-[#ff6b00] hover:text-[#ff6b00]"
             >
               Se connecter
             </Link>
             <Link
-              href="/app"
+              href="/"
               onClick={() => setMenuOpen(false)}
               className="rounded-xl bg-[#ff6b00] py-3 text-center text-sm font-bold text-white transition hover:bg-[#e55f00]"
             >

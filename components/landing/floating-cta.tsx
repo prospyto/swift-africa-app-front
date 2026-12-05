@@ -24,7 +24,7 @@ export function FloatingCTA() {
       }}
     >
       <Link
-        href="/app"
+        href="/"
         className="flex items-center gap-2 rounded-2xl bg-[#ff6b00] px-6 py-3.5 text-sm font-bold text-white shadow-xl shadow-[#ff6b00]/40 transition hover:bg-[#e55f00] hover:scale-105"
       >
         <Zap className="size-4 fill-white" />

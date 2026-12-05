@@ -108,7 +108,7 @@ export function GestionPage() {
           <h1 className="text-base font-bold">
             <span className="text-primary">Swift Africa</span> · Administration
           </h1>
-          <Link href="/app" className="text-sm font-medium text-gray-500 hover:text-gray-900">
+          <Link href="/" className="text-sm font-medium text-gray-500 hover:text-gray-900">
             Retour à l’application
           </Link>
         </div>
@@ -128,7 +128,7 @@ export function GestionPage() {
                 ? 'Vous n’êtes pas connecté. Connectez-vous avec le compte administrateur dans l’application, puis revenez ici.'
                 : `Vous êtes connecté${compte ? ` avec ${compte}` : ''}, mais ce compte n’est pas administrateur.`}
             </p>
-            <Link href="/app" className="mt-5 inline-block rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white">
+            <Link href="/" className="mt-5 inline-block rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white">
               Ouvrir l’application
             </Link>
           </div>

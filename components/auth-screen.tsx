@@ -33,7 +33,13 @@ const FEATURES = [
 export function AuthScreen({
   onClose,
   initialMode = 'login',
-}: { onClose?: () => void; initialMode?: 'login' | 'register' } = {}) {
+  roleImpose,
+}: {
+  onClose?: () => void
+  initialMode?: 'login' | 'register'
+  /** inscription au moment de commander : le rôle est déjà connu, on ne le demande pas */
+  roleImpose?: Role
+} = {}) {
   const { login, register, loginWithGoogle } = useApp()
   const [mode, setMode] = useState<'login' | 'register'>(initialMode)
   // Compte Google inconnu : on garde le jeton le temps de choisir un rôle
@@ -46,7 +52,7 @@ export function AuthScreen({
 
   const [form, setForm] = useState({
     nom: '', prenom: '', telephone: '',
-    email: '', password: '', role: 'acheteur' as Role,
+    email: '', password: '', role: (roleImpose ?? 'acheteur') as Role,
   })
 
   const set = (k: keyof typeof form, v: string) =>
@@ -90,7 +96,7 @@ export function AuthScreen({
     setError(null)
     try {
       // En mode "Inscription", le rôle est déjà choisi : on l'envoie tout de suite.
-      const res = await loginWithGoogle(credential, role ?? (mode === 'register' ? form.role : undefined))
+      const res = await loginWithGoogle(credential, role ?? roleImpose ?? (mode === 'register' ? form.role : undefined))
       if (res.needsRole) {
         setMode('register') // la couleur d'accent suit le rôle choisi
         setPendingGoogle({ credential, email: res.email, prenom: res.prenom })
@@ -104,7 +110,7 @@ export function AuthScreen({
   }
 
   const activeRole = ROLES.find(r => r.value === form.role)
-  const accentColor = mode === 'register' ? (activeRole?.color || '#ff6b00') : '#ff6b00'
+  const accentColor = mode === 'register' && !roleImpose ? (activeRole?.color || '#ff6b00') : '#ff6b00'
 
   return (
     <main
@@ -119,7 +125,7 @@ export function AuthScreen({
           onClick={onClose}
           className="absolute left-4 top-4 z-20 flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white/80 transition hover:bg-white/20"
         >
-          <ArrowLeft className="size-4" /> Retour au catalogue
+          <ArrowLeft className="size-4" /> Retour
         </button>
       )}
 
@@ -346,7 +352,7 @@ export function AuthScreen({
             </div>
 
             {/* Sélection rôle */}
-            {mode === 'register' && (
+            {mode === 'register' && !roleImpose && (
               <RolePicker value={form.role} onChange={(r) => set('role', r)} />
             )}
 
@@ -392,7 +398,7 @@ export function AuthScreen({
                 disabled={loading}
                 onCredential={(c) => onGoogleCredential(c)}
               />
-              {mode === 'register' && (
+              {mode === 'register' && !roleImpose && (
                 <p className="mt-2 text-center text-xs text-white/40">
                   Le rôle choisi ci-dessus sera utilisé pour votre compte Google.
                 </p>

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Loader2, MessageCircle, Send } from 'lucide-react'
 import { GlassCard } from '@/components/glass'
 import { apiFetch } from '@/lib/api'
+import { garderInvite } from '@/lib/invite'
+import { repeterSiVisible } from '@/lib/repeter'
 import { useApp } from '@/lib/store'
 import { formatMessageTime, maskPhoneNumbers } from '@/lib/messaging'
 
@@ -57,6 +59,7 @@ function FilMessages({ url, placeholder, onChange }: { url: string; placeholder:
     setFil(null)
     setErreur(null)
     charger()
+    return repeterSiVisible(charger, 20_000) // la réponse arrive sans recharger la page
   }, [charger])
 
   useEffect(() => {
@@ -70,7 +73,9 @@ function FilMessages({ url, placeholder, onChange }: { url: string; placeholder:
     setEnvoi(true)
     setErreur(null)
     try {
-      setFil(await apiFetch<Fil>(url, { method: 'POST', body: { contenu } }))
+      const recu = await apiFetch<Fil & { invite?: string }>(url, { method: 'POST', body: { contenu } })
+      if (recu.invite) garderInvite(recu.invite)
+      setFil(recu)
       setTexte('')
     } catch (err) {
       setErreur(erreurDe(err))
@@ -134,7 +139,7 @@ function FilMessages({ url, placeholder, onChange }: { url: string; placeholder:
 }
 
 /** Fiche produit : poser une question au vendeur avant de commander. */
-export function QuestionsProduit({ productId, onLogin }: { productId: number; onLogin?: () => void }) {
+export function QuestionsProduit({ productId }: { productId: number }) {
   const { user } = useApp()
   const [ouvert, setOuvert] = useState(false)
 
@@ -144,22 +149,27 @@ export function QuestionsProduit({ productId, onLogin }: { productId: number; on
     <div className="mb-5 rounded-2xl border border-gray-100 p-4">
       <button
         type="button"
-        onClick={() => (user ? setOuvert((v) => !v) : onLogin ? onLogin() : window.location.assign('/app?auth=login'))}
-        aria-expanded={user ? ouvert : undefined}
+        onClick={() => setOuvert((v) => !v)}
+        aria-expanded={ouvert}
         className="flex w-full items-center gap-2 text-left text-sm font-semibold text-gray-800"
       >
         <MessageCircle className="size-4 text-primary" />
         Une question au vendeur ?
         <span className="ml-auto text-xs font-medium text-primary">
-          {user ? (ouvert ? 'Fermer' : 'Écrire') : 'Se connecter pour écrire'}
+          {ouvert ? 'Fermer' : 'Écrire'}
         </span>
       </button>
-      {user && ouvert && (
+      {ouvert && (
         <div className="mt-3">
           <FilMessages
             url={`produits/${productId}/question/`}
             placeholder="Taille, couleur, disponibilité, délai…"
           />
+          {!user && (
+            <p className="mt-1 text-[11px] text-gray-400">
+              La réponse arrive dans l'onglet Messages, sur ce téléphone.
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -167,7 +177,14 @@ export function QuestionsProduit({ productId, onLogin }: { productId: number; on
 }
 
 /** Boîte des questions, pour le vendeur (questions reçues) comme pour l'acheteur (questions posées). */
-export function QuestionsInbox({ titre = 'Questions sur les produits' }: { titre?: string }) {
+export function QuestionsInbox({
+  titre = 'Questions sur les produits',
+  vide = null,
+}: {
+  titre?: string
+  /** affiché quand il n'y a aucun fil */
+  vide?: React.ReactNode
+}) {
   const [liste, setListe] = useState<Resume[] | null>(null)
   const [ouvert, setOuvert] = useState<Resume | null>(null)
 
@@ -182,9 +199,11 @@ export function QuestionsInbox({ titre = 'Questions sur les produits' }: { titre
 
   useEffect(() => {
     charger()
+    return repeterSiVisible(charger, 30_000)
   }, [charger])
 
-  if (!liste || liste.length === 0) return null
+  if (!liste) return null
+  if (liste.length === 0) return <>{vide}</>
 
   if (ouvert) {
     return (

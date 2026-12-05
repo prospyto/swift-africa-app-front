@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'Swift Africa',
     description: 'Commandez, vendez et livrez en toute sécurité : paiement bloqué jusqu\'à la livraison.',
     lang: 'fr',
-    start_url: '/app',
+    start_url: '/',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',

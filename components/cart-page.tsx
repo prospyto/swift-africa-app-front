@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { MapPin, Minus, Plus, ShieldCheck, ShoppingBag, Store, Trash2 } from 'lucide-react'
 import { Spinner } from '@/components/glass'
@@ -20,19 +20,25 @@ interface Groupe {
   sousTotal: number
 }
 
+/** Saisie de livraison gardée le temps de se connecter. */
+export const CLE_LIVRAISON = 'sa_livraison'
+
 /**
- * Onglet Panier de l'acheteur. Une commande = une boutique (livreur différent pour chacune) :
+ * Onglet Panier de l'acheteur ou du visiteur. Une commande = une boutique (livreur différent pour chacune) :
  * chaque boutique a donc son propre bouton « Commander ».
  */
 export function CartPage({
   onOrdered,
   onBrowse,
   onOpenBoutique,
+  onLoginRequired,
 }: {
   /** appelé après une commande ; `restant` = nombre de boutiques encore dans le panier */
   onOrdered: (restant: number) => void
   onBrowse: () => void
   onOpenBoutique: (id: number) => void
+  /** présent pour un visiteur : valider la commande ouvre l'inscription */
+  onLoginRequired?: () => void
 }) {
   const { cart, updateQty, removeFromCart, checkout } = useApp()
   const { toast } = useToast()
@@ -40,6 +46,30 @@ export function CartPage({
   const [adresse, setAdresse] = useState('')
   const [etiquettes, setEtiquettes] = useState<Record<string, string>>({})
   const [enCours, setEnCours] = useState<string | null>(null)
+  const [relu, setRelu] = useState(false)
+
+  useEffect(() => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(CLE_LIVRAISON) || 'null')
+      if (s) {
+        if (VILLES.includes(s.ville)) setVille(s.ville)
+        setAdresse(s.adresse || '')
+        setEtiquettes(s.etiquettes || {})
+      }
+    } catch {
+      // rien à reprendre
+    }
+    setRelu(true)
+  }, [])
+
+  useEffect(() => {
+    if (!relu) return
+    try {
+      sessionStorage.setItem(CLE_LIVRAISON, JSON.stringify({ ville, adresse, etiquettes }))
+    } catch {
+      // stockage indisponible
+    }
+  }, [relu, ville, adresse, etiquettes])
 
   const groupes = useMemo<Groupe[]>(() => {
     const map = new Map<string, Groupe>()
@@ -63,6 +93,10 @@ export function CartPage({
     if (enCours) return
     if (!adresse.trim()) {
       toast('Indiquez votre adresse de livraison avant de commander.', 'error')
+      return
+    }
+    if (onLoginRequired) {
+      onLoginRequired()
       return
     }
     setEnCours(g.cle)
@@ -251,7 +285,7 @@ export function CartPage({
                     <Spinner /> Envoi…
                   </>
                 ) : (
-                  `Commander chez ${g.boutique}`
+                  onLoginRequired ? 'Valider la commande' : `Commander chez ${g.boutique}`
                 )}
               </button>
             </footer>

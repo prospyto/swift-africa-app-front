@@ -20,7 +20,7 @@ const ROLES = [
     ],
     cta: 'Je veux acheter',
     // l'acheteur peut parcourir le marché sans compte
-    href: '/app',
+    href: '/',
   },
   {
     icon: Store,
@@ -36,7 +36,7 @@ const ROLES = [
       '0% de commission les 2 premiers mois',
     ],
     cta: 'Je veux vendre',
-    href: '/app?auth=register',
+    href: '/?auth=register',
     featured: true,
   },
   {
@@ -53,7 +53,7 @@ const ROLES = [
       'GPS intégré pour vous guider',
     ],
     cta: 'Je veux livrer',
-    href: '/app?auth=register',
+    href: '/?auth=register',
   },
 ]
 

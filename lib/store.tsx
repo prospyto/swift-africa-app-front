@@ -16,6 +16,7 @@ import {
   getToken,
   setSession,
 } from './api'
+import { garderInvite, lireInvite } from './invite'
 import type { CartItem, Order, Product, Role, User } from './types'
 
 interface RegisterPayload {
@@ -268,6 +269,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return repeterSiVisible(loadOrders, 45_000)
   }, [user, loadOrders])
 
+  // Questions posées avant la connexion : elles passent sur le compte.
+  useEffect(() => {
+    if (!user || !lireInvite()) return
+    apiFetch('questions/rattacher/', { method: 'POST' })
+      .then(() => garderInvite(null))
+      .catch(() => {
+        // le jeton est gardé : nouvel essai à la prochaine ouverture
+      })
+  }, [user])
+
   // ----- auth -----
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiFetch<{ token: string; refresh: string; user: BackendMe }>('auth/login/', {
@@ -329,6 +340,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setUser(null)
     setCart([])
     setOrders([])
+    try {
+      sessionStorage.removeItem('sa_livraison')
+    } catch {
+      // stockage indisponible
+    }
   }, [])
 
   // ----- cart -----

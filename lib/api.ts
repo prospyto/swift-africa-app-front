@@ -1,4 +1,5 @@
 // Global API layer for Swift Africa.
+import { lireInvite } from './invite'
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://swift-africa-backend.onrender.com/api/'
 
@@ -98,7 +99,14 @@ export async function apiFetch<T = unknown>(
     if (token) finalHeaders['Authorization'] = `Bearer ${token}`
   }
 
-  const url = `${API_BASE_URL}${endpoint.replace(/^\//, '')}`
+  // Visiteur : son jeton n'est envoyé qu'aux adresses des questions.
+  const chemin = endpoint.replace(/^\//, '')
+  if (/^(questions\/|produits\/\d+\/question\/)/.test(chemin)) {
+    const invite = lireInvite()
+    if (invite) finalHeaders['X-Invite'] = invite
+  }
+
+  const url = `${API_BASE_URL}${chemin}`
 
   const fetchOptions: RequestInit = {
     ...rest,

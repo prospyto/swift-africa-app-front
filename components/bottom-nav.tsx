@@ -40,7 +40,7 @@ export function BottomNav({
   role: Role
 }) {
   const { cartCount, user } = useApp()
-  const nonLus = useMessagesNonLus(!!user && tabs.some((t) => t.id === 'messages'))
+  const nonLus = useMessagesNonLus(tabs.some((t) => t.id === 'messages'), !!user)
 
   return (
     <nav
