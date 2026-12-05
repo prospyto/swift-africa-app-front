@@ -1,5 +1,6 @@
 'use client'
 
+import { suivreClic } from '@/lib/suivi'
 import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { MapPin, Minus, Plus, ShieldCheck, ShoppingBag, Store, Trash2 } from 'lucide-react'
@@ -91,6 +92,7 @@ export function CartPage({
 
   async function commander(g: Groupe) {
     if (enCours) return
+    suivreClic('commander')
     if (!adresse.trim()) {
       toast('Indiquez votre adresse de livraison avant de commander.', 'error')
       return

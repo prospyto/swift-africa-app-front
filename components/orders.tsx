@@ -1,5 +1,6 @@
 'use client'
 
+import { suivreClic } from '@/lib/suivi'
 import { useState, useEffect } from 'react'
 import {
   ArrowRight, ShieldCheck, Truck, PackageCheck,
@@ -120,11 +121,13 @@ function OrderCard({ order, activeRole, onOpenMessages }: { order: Order; active
   const rank = ORDER_RANK[order.statut]
 
   async function handleConfirm() {
+    suivreClic('confirmer_code')
     const ok = await confirmOtp(order.id, code)
     setOtpError(!ok)
   }
 
   async function handleFund() {
+    suivreClic('financer')
     setFunding(true)
     setFundError(null)
     try {

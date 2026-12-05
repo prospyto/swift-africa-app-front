@@ -3,7 +3,7 @@ import { apiFetch } from '@/lib/api'
 const CLE = 'sa_visiteur'
 
 /** Identifiant anonyme propre à ce navigateur (aucune IP, aucune donnée personnelle). */
-function idVisiteur(): string {
+export function idVisiteur(): string {
   try {
     let v = localStorage.getItem(CLE)
     if (!v || v.length < 8) {

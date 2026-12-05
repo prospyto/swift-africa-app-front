@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Plus_Jakarta_Sans, Geist_Mono } from 'next/font/google'
 import './globals.css'
 import { EnregistrerServiceWorker } from '@/components/pwa'
+import { SuiviVisite } from '@/components/suivi-visite'
 
 const jakarta = Plus_Jakarta_Sans({
   variable: '--font-jakarta',
@@ -45,6 +46,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         {children}
         <EnregistrerServiceWorker />
+        <SuiviVisite />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

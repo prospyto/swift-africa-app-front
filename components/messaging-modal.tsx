@@ -1,5 +1,6 @@
 'use client'
 
+import { suivreClic } from '@/lib/suivi'
 import { repeterSiVisible } from '@/lib/repeter'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { Send, X, MessageCircle, Loader2 } from 'lucide-react'
@@ -130,6 +131,7 @@ export function MessagingModal({ orderId, open, onClose, initialAvecRole }: Mess
   async function handleSend() {
     const text = input.trim()
     if (!text || sending) return
+    suivreClic('envoyer_message')
     setSending(true)
     setInput('')
     try {

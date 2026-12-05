@@ -1,5 +1,6 @@
 'use client'
 
+import { suivreClic } from '@/lib/suivi'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -71,6 +72,7 @@ export function AuthScreen({
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!valid || loading) return
+    suivreClic(mode === 'login' ? 'connexion' : 'inscription')
     setLoading(true)
     setError(null)
     try {

@@ -1,5 +1,6 @@
 'use client'
 
+import { suivreClic } from '@/lib/suivi'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, PackageSearch, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Skeleton } from '@/components/glass'
@@ -189,6 +190,7 @@ export function Catalog({
   }
 
   function ajouter(p: Product) {
+    suivreClic('ajout_panier')
     addToCart(p)
     setAdded(p.id)
     setTimeout(() => setAdded((cur) => (cur === p.id ? null : cur)), 1200)

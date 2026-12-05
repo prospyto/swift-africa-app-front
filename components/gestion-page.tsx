@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Search } from 'lucide-react'
 import { ApiError, apiFetch, getToken } from '@/lib/api'
 import { formatXOF } from '@/lib/store'
+import { GestionTrafic } from '@/components/gestion-trafic'
 
 type Filtre = '' | 'acheteur' | 'vendeur' | 'livreur'
 
@@ -191,7 +192,12 @@ function Contenu({ apercu }: { apercu: Apercu }) {
         </p>
       </section>
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-8">
+        <GestionTrafic />
+      </div>
+
+      <h2 className="mt-10 text-lg font-bold">Inscrits</h2>
+      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div role="tablist" aria-label="Filtrer par rôle" className="flex overflow-x-auto rounded-xl bg-gray-200/70 p-1">
           {onglets.map((o) => (
             <button

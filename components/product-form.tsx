@@ -1,5 +1,6 @@
 'use client'
 
+import { suivreClic } from '@/lib/suivi'
 import { useState, useRef, useEffect } from 'react'
 import Image from 'next/image'
 import { ArrowLeft, Upload, AlertCircle, MapPin, CheckCircle2 } from 'lucide-react'
@@ -114,6 +115,7 @@ export function ProductForm({ product, defaultAllee, onSuccess, onCancel }: Prod
       return
     }
 
+    suivreClic('publier_produit')
     setLoading(true)
 
     try {

@@ -1,5 +1,6 @@
 'use client'
 
+import { suivreClic } from '@/lib/suivi'
 import { repeterSiVisible } from '@/lib/repeter'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
@@ -219,6 +220,7 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
   }
 
   function ignorer(id: number) {
+    suivreClic('ignorer_mission')
     if (sonneries.current != null) {
       clearInterval(sonneries.current)
       sonneries.current = null
@@ -228,6 +230,7 @@ export function CourierHome({ onTab }: { onTab: (tab: string) => void }) {
   }
 
   async function accepter(id: number) {
+    suivreClic('accepter_mission')
     setAccepte(id)
     setErreur(null)
     if (sonneries.current != null) {
