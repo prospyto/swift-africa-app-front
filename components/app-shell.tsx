@@ -16,6 +16,7 @@ import { MessagesPage, MessagesVisiteur } from '@/components/messages-page'
 import { CommandesVisiteur, ProfilVisiteur } from '@/components/guest-pages'
 import { CourierHome } from '@/components/courier-home'
 import { BandeauInstallation } from '@/components/pwa'
+import { EVENEMENT_OUVRIR_FIL } from '@/lib/ouvrir-fil'
 import { CartPage } from '@/components/cart-page'
 import { Spinner } from '@/components/glass'
 import { ToastProvider } from '@/components/toast'
@@ -87,6 +88,28 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
     }
   }, [])
 
+  // Ouvrir Messages : après une question envoyée, ou en touchant une alerte.
+  useEffect(() => {
+    const allerAuxMessages = () => {
+      setBoutiqueIdBrut(null)
+      setSettingsOpen(false)
+      setTab('messages')
+    }
+    const duServiceWorker = (e: MessageEvent) => {
+      if (e.data?.type === 'ouvrir-messages') allerAuxMessages()
+    }
+    if (new URLSearchParams(window.location.search).get('onglet') === 'messages') {
+      allerAuxMessages()
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+    window.addEventListener(EVENEMENT_OUVRIR_FIL, allerAuxMessages)
+    navigator.serviceWorker?.addEventListener('message', duServiceWorker)
+    return () => {
+      window.removeEventListener(EVENEMENT_OUVRIR_FIL, allerAuxMessages)
+      navigator.serviceWorker?.removeEventListener('message', duServiceWorker)
+    }
+  }, [])
+
   // Après connexion : retour au panier si elle venait d'une commande, sinon à l'accueil.
   useEffect(() => {
     if (user && authOpen) {
@@ -147,6 +170,7 @@ function AppShellInner({ initialBoutique }: { initialBoutique?: string }) {
         {boutiqueId == null && currentTab === 'espace' && (
           <ProfilVisiteur onLogin={() => connexion('login')} onRegister={() => connexion('register')} />
         )}
+        <BandeauInstallation />
         <BottomNav tabs={tabs} tab={currentTab === 'recherche' ? 'accueil' : currentTab} onTab={surTab} role="acheteur" />
       </div>
     )

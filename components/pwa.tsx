@@ -8,6 +8,20 @@ interface EvenementInstallation extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+// Le navigateur annonce la possibilité d'installer très tôt, une seule fois : on la garde.
+let installationProposee: EvenementInstallation | null = null
+const EVENEMENT_PRET = 'sa:installable'
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault()
+    installationProposee = e as EvenementInstallation
+    window.dispatchEvent(new CustomEvent(EVENEMENT_PRET))
+  })
+  window.addEventListener('appinstalled', () => {
+    installationProposee = null
+  })
+}
+
 /** Enregistre le service worker (production uniquement) : c'est ce qui rend l'application installable. */
 export function EnregistrerServiceWorker() {
   useEffect(() => {
@@ -30,18 +44,16 @@ export function useInstallation() {
     setInstallee(standalone)
     setIos(/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone)
 
-    const avant = (e: Event) => {
-      e.preventDefault()
-      setEvenement(e as EvenementInstallation)
-    }
+    const avant = () => setEvenement(installationProposee)
+    avant()
     const apres = () => {
       setInstallee(true)
       setEvenement(null)
     }
-    window.addEventListener('beforeinstallprompt', avant)
+    window.addEventListener(EVENEMENT_PRET, avant)
     window.addEventListener('appinstalled', apres)
     return () => {
-      window.removeEventListener('beforeinstallprompt', avant)
+      window.removeEventListener(EVENEMENT_PRET, avant)
       window.removeEventListener('appinstalled', apres)
     }
   }, [])
@@ -50,6 +62,7 @@ export function useInstallation() {
     if (!evenement) return
     await evenement.prompt()
     await evenement.userChoice.catch(() => {})
+    installationProposee = null // utilisable une seule fois
     setEvenement(null)
   }
 
@@ -57,26 +70,30 @@ export function useInstallation() {
 }
 
 const CLE_BANDEAU = 'sa_bandeau_install_ferme'
+const DELAI_AFFICHAGE = 3000
+const PAUSE_APRES_FERMETURE = 7 * 24 * 3600 * 1000
 
-/** Bandeau discret proposant d'installer l'application ; fermé, il ne revient pas. */
+/** Proposition d'installer l'application, 3 secondes après l'arrivée. Fermée, elle revient dans 7 jours. */
 export function BandeauInstallation() {
-  const { installee, peutInstaller, installer } = useInstallation()
-  const [ferme, setFerme] = useState(true)
+  const { installee, peutInstaller, ios, installer } = useInstallation()
+  const [visible, setVisible] = useState(false)
 
   useEffect(() => {
     try {
-      setFerme(localStorage.getItem(CLE_BANDEAU) === '1')
+      if (Date.now() - Number(localStorage.getItem(CLE_BANDEAU) || 0) < PAUSE_APRES_FERMETURE) return
     } catch {
-      setFerme(false)
+      // stockage indisponible : on propose quand même
     }
+    const t = setTimeout(() => setVisible(true), DELAI_AFFICHAGE)
+    return () => clearTimeout(t)
   }, [])
 
-  if (installee || !peutInstaller || ferme) return null
+  if (!visible || installee || (!peutInstaller && !ios)) return null
 
   function fermer() {
-    setFerme(true)
+    setVisible(false)
     try {
-      localStorage.setItem(CLE_BANDEAU, '1')
+      localStorage.setItem(CLE_BANDEAU, String(Date.now()))
     } catch {
       // ignoré
     }
@@ -89,11 +106,15 @@ export function BandeauInstallation() {
       </span>
       <p className="min-w-0 flex-1 text-sm leading-snug">
         <span className="font-semibold">Installer Swift Africa</span>
-        <span className="block text-xs text-white/65">Un accès direct depuis votre écran d'accueil.</span>
+        <span className="block text-xs text-white/65">
+          {peutInstaller ? "Un accès direct depuis votre écran d'accueil." : "Touchez Partager, puis « Sur l'écran d'accueil »."}
+        </span>
       </p>
-      <button type="button" onClick={installer} className="rounded-xl bg-primary px-3.5 py-2 text-sm font-bold">
-        Installer
-      </button>
+      {peutInstaller && (
+        <button type="button" onClick={installer} className="rounded-xl bg-primary px-3.5 py-2 text-sm font-bold">
+          Installer
+        </button>
+      )}
       <button type="button" onClick={fermer} aria-label="Fermer" className="p-1 text-white/60 hover:text-white">
         <X className="size-4" />
       </button>

@@ -4,6 +4,7 @@ import { repeterSiVisible } from '@/lib/repeter'
 import { useCallback, useEffect, useState } from 'react'
 import { ClipboardList, MessageCircle } from 'lucide-react'
 import { GlassCard } from '@/components/glass'
+import { CarteAlertes } from '@/components/alertes'
 import { MessagingModal } from '@/components/messaging-modal'
 import { QuestionsInbox } from '@/components/questions'
 import { apiFetch } from '@/lib/api'
@@ -66,6 +67,8 @@ export function MessagesPage() {
   return (
     <section className="mx-auto grid max-w-2xl gap-5 px-3 py-6 md:px-6">
       <h1 className="text-2xl font-bold tracking-tight">Messages</h1>
+
+      <CarteAlertes />
 
       <QuestionsInbox titre="Questions sur les produits" />
 

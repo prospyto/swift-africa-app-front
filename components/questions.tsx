@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2, MessageCircle, Send } from 'lucide-react'
 import { GlassCard } from '@/components/glass'
 import { apiFetch } from '@/lib/api'
 import { garderInvite } from '@/lib/invite'
+import { filEnAttente, oublierFil, ouvrirFil } from '@/lib/ouvrir-fil'
 import { repeterSiVisible } from '@/lib/repeter'
 import { useApp } from '@/lib/store'
 import { formatMessageTime, maskPhoneNumbers } from '@/lib/messaging'
@@ -39,7 +40,17 @@ const erreurDe = (e: unknown) => (e instanceof Error ? e.message : 'Une erreur e
  * Un fil de messages. `url` sert à lire et à écrire :
  * produits/{id}/question/ (acheteur) ou questions/{id}/ (les deux, une fois le fil créé).
  */
-function FilMessages({ url, placeholder, onChange }: { url: string; placeholder: string; onChange?: () => void }) {
+function FilMessages({
+  url,
+  placeholder,
+  onChange,
+  onEnvoye,
+}: {
+  url: string
+  placeholder: string
+  onChange?: () => void
+  onEnvoye?: (fil: Fil) => void
+}) {
   const [fil, setFil] = useState<Fil | null>(null)
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
@@ -77,6 +88,7 @@ function FilMessages({ url, placeholder, onChange }: { url: string; placeholder:
       if (recu.invite) garderInvite(recu.invite)
       setFil(recu)
       setTexte('')
+      onEnvoye?.(recu)
     } catch (err) {
       setErreur(erreurDe(err))
     } finally {
@@ -164,6 +176,9 @@ export function QuestionsProduit({ productId }: { productId: number }) {
           <FilMessages
             url={`produits/${productId}/question/`}
             placeholder="Taille, couleur, disponibilité, délai…"
+            onEnvoye={(f) => {
+              if (f.id != null) ouvrirFil({ id: f.id, produit: f.produit, interlocuteur: f.interlocuteur ?? 'Vendeur' })
+            }}
           />
           {!user && (
             <p className="mt-1 text-[11px] text-gray-400">
@@ -186,7 +201,11 @@ export function QuestionsInbox({
   vide?: React.ReactNode
 }) {
   const [liste, setListe] = useState<Resume[] | null>(null)
-  const [ouvert, setOuvert] = useState<Resume | null>(null)
+  const [ouvert, setOuvert] = useState<Resume | null>(() => {
+    const f = filEnAttente()
+    return f ? { ...f, role: 'acheteur', dernier_message: '', mis_a_jour_le: '', non_lus: 0 } : null
+  })
+  useEffect(() => oublierFil(), [])
 
   const charger = useCallback(async () => {
     try {

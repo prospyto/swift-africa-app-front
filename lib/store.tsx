@@ -17,6 +17,7 @@ import {
   setSession,
 } from './api'
 import { garderInvite, lireInvite } from './invite'
+import { abonner, alertesPossibles, desabonner } from './push'
 import type { CartItem, Order, Product, Role, User } from './types'
 
 interface RegisterPayload {
@@ -279,6 +280,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       })
   }, [user])
 
+  // Alertes déjà autorisées sur ce téléphone : on les rattache au compte connecté.
+  useEffect(() => {
+    if (user && alertesPossibles() && Notification.permission === 'granted') abonner().catch(() => {})
+  }, [user])
+
   // ----- auth -----
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiFetch<{ token: string; refresh: string; user: BackendMe }>('auth/login/', {
@@ -336,6 +342,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
+    desabonner(getToken()).catch(() => {})
     clearSession()
     setUser(null)
     setCart([])

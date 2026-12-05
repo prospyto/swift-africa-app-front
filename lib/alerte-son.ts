@@ -52,3 +52,16 @@ export function vibrerMission() {
     // non supporté
   }
 }
+
+/** Deux notes brèves pour un nouveau message. */
+export function sonnerieMessage() {
+  if (ctx && ctx.state === 'running') {
+    note(988, 0, 0.14, 0.3)
+    note(1319, 0.13, 0.22, 0.3)
+  }
+  try {
+    navigator.vibrate?.([180, 90, 180])
+  } catch {
+    // non supporté
+  }
+}

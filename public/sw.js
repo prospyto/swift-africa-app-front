@@ -42,3 +42,36 @@ self.addEventListener('fetch', (event) => {
     )
   }
 })
+
+// Alertes envoyées par le serveur
+self.addEventListener('push', (event) => {
+  let d = {}
+  try {
+    d = event.data ? event.data.json() : {}
+  } catch {
+    d = {}
+  }
+  event.waitUntil(
+    self.registration.showNotification(d.titre || 'Swift Africa', {
+      body: d.corps || 'Vous avez un nouveau message.',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      vibrate: [200, 100, 200],
+      data: { url: d.url || '/?onglet=messages' },
+    }),
+  )
+})
+
+// Toucher l'alerte ouvre les messages
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = (event.notification.data && event.notification.data.url) || '/'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (fenetres) => {
+      const ouverte = fenetres.find((f) => new URL(f.url).origin === self.location.origin)
+      if (!ouverte) return self.clients.openWindow(url)
+      await ouverte.focus()
+      ouverte.postMessage({ type: 'ouvrir-messages' })
+    }),
+  )
+})
