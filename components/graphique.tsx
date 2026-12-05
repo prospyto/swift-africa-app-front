@@ -9,17 +9,18 @@ export interface SerieCourbe {
 }
 
 const L = 600
-const H = 200
-const MG = { g: 34, d: 8, h: 10, b: 22 }
+const H = 220
+const MG = { g: 46, d: 12, h: 12, b: 32 }
 
 const dateCourte = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 
-/** Plus petit palier « rond » au-dessus de la valeur max, pour que l'échelle soit lisible. */
+/** Échelle en 4 paliers entiers « ronds » (4, 8, 24, 40…) au-dessus de la valeur max. */
 function maxPropre(v: number): number {
   if (v <= 4) return 4
-  const p = Math.pow(10, Math.floor(Math.log10(v)))
-  return ([1, 2, 2.5, 5, 10].find((m) => m * p >= v) ?? 10) * p
+  const s = v / 4
+  const p = Math.pow(10, Math.floor(Math.log10(s)))
+  return 4 * ([1, 2, 3, 4, 5, 6, 8, 10].find((m) => m * p >= s) ?? 10) * p
 }
 
 /** Courbes jour par jour. Un doigt (ou la souris) sur le graphique affiche les valeurs de ce jour. */
@@ -69,8 +70,8 @@ export function Courbe({ dates, series }: { dates: string[]; series: SerieCourbe
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (
           <g key={f}>
             <line x1={MG.g} x2={L - MG.d} y1={y(max * f)} y2={y(max * f)} stroke="#e5e7eb" strokeWidth="1" />
-            <text x={MG.g - 6} y={y(max * f) + 4} textAnchor="end" fontSize="11" fill="#9ca3af">
-              {Number.isInteger(max * f) ? max * f : (max * f).toFixed(1)}
+            <text x={MG.g - 8} y={y(max * f) + 6} textAnchor="end" fontSize="20" fill="#6b7280">
+              {max * f}
             </text>
           </g>
         ))}
@@ -80,8 +81,8 @@ export function Courbe({ dates, series }: { dates: string[]; series: SerieCourbe
             x={x(i)}
             y={H - 6}
             textAnchor={k === 0 ? 'start' : k === repères.length - 1 ? 'end' : 'middle'}
-            fontSize="11"
-            fill="#9ca3af"
+            fontSize="20"
+            fill="#6b7280"
           >
             {dateCourte(dates[i])}
           </text>
